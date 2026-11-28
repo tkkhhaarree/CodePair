@@ -33,7 +33,7 @@ Rules: branch names, commit messages, PR text and code comments must not hint at
 | 14 | pr-14-mapping-key-order | `Mapping`: validate keys first | key errors overwrite value errors | error-handling | Diff | todo |
 | 15 | pr-15-enum-case-insensitive | `Enum`: `case_insensitive` | `.lower()` on non-str input crashes (500 not 400) | type-check | Diff | **done** |
 | 16 | pr-16-deserialize-partial | `Field.deserialize`: add `partial` | positional insert; `schema.py` caller shifts | signature-break | Cross | todo |
-| 17 | pr-17-registry-first-match | `get_class`: first match on duplicates | `Nested` silently picks wrong schema | risky-change | Cross | todo |
+| 17 | pr-17-registry-first-match | `get_class`: first match on duplicates | `Nested("Name")` (`fields.py:593`) silently picks wrong schema | risky-change | Cross (removed test lines hint at it) | **done** |
 | 18 | pr-18-hooks-dict | `set_hook`: dict storage | method with two hooks loses one | data-loss | Cross | todo |
 | 19 | pr-19-is-collection-iterable | `is_collection`: any iterable | strings become collections (`fields.py:771`, `schema.py:420`) | behaviour-change | Cross | todo |
 | 20 | pr-20-naive-dt-timezone | `NaiveDateTime`: `timezone` option | strips tzinfo without converting | logic | Diff | todo |

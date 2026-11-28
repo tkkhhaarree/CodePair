@@ -1,0 +1,60 @@
+diff --git a/src/marshmallow/class_registry.py b/src/marshmallow/class_registry.py
+index 62758d32..d2bedf78 100644
+--- a/src/marshmallow/class_registry.py
++++ b/src/marshmallow/class_registry.py
+@@ -82,10 +82,8 @@ def get_class(
+ def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | SchemaType:  # noqa: A002
+     """Retrieve a class from the registry.
+ 
+-    If several classes were registered under the same name, the first one
+-    registered is returned (pass ``all=True`` to get every match).
+-
+-    :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found.
++    :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found
++        or if there are multiple entries for the given class name.
+     """
+     try:
+         classes = _registry[classname]
+@@ -94,6 +92,12 @@ def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | Schema
+             f"Class with name {classname!r} was not found. You may need "
+             "to import the class."
+         ) from error
+-    if all and len(classes) > 1:
+-        return classes
+-    return classes[0]
++    if len(classes) > 1:
++        if all:
++            return _registry[classname]
++        raise RegistryError(
++            f"Multiple classes with name {classname!r} "
++            "were found. Please use the full, "
++            "module-qualified path."
++        )
++    return _registry[classname][0]
+diff --git a/tests/test_registry.py b/tests/test_registry.py
+index 7cdcace5..02307b00 100644
+--- a/tests/test_registry.py
++++ b/tests/test_registry.py
+@@ -187,12 +187,19 @@ class FooSerializer(Schema):
+     _id = fields.Integer()
+ 
+ 
+-def test_multiple_classes_with_same_name_returns_first():
++def test_multiple_classes_with_same_name_raises_error():
+     # Import a class with the same name
+     from .foo_serializer import FooSerializer as FooSerializer1  # noqa: PLC0415, F401
+ 
+-    # The first class registered under the name is returned
+-    assert class_registry.get_class("FooSerializer") is FooSerializer
++    class MySchema(Schema):
++        foo = fields.Nested("FooSerializer")
++
++    # Using a nested field with the class name fails because there are
++    # two defined classes with the same name
++    sch = MySchema()
++    msg = "Multiple classes with name {!r} were found.".format("FooSerializer")
++    with pytest.raises(RegistryError, match=msg):
++        sch.dump({"foo": {"_id": 1}})
+ 
+ 
+ def test_multiple_classes_with_all():

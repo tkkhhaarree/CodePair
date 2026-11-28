@@ -1,0 +1,41 @@
+{
+  "label": "m1-baseline-v2-pr23-rerun",
+  "summary": {
+    "prs_run": 1,
+    "prs_failed": 0,
+    "bugs_total": 1,
+    "bugs_caught": 0,
+    "recall": 0.0,
+    "comments_total": 0,
+    "comments_real": 0,
+    "precision": null,
+    "clean_prs": 0,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.005672,
+    "reviewer_cost_p95": 0.005672,
+    "review_latency_mean": 4.398922800086439,
+    "review_latency_p95": 4.398922800086439,
+    "llm_latency_mean": 2.72,
+    "llm_latency_p95": 2.72,
+    "judge_cost_total": 0.0,
+    "total_cost": 0.005672
+  },
+  "prs": [
+    {
+      "pr_id": "pr_23",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.005672,
+      "review_latency": 4.398922800086439,
+      "llm_latency": 2.72,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,385 @@
+{
+  "label": "m1-baseline-v2",
+  "summary": {
+    "prs_run": 13,
+    "prs_failed": 0,
+    "bugs_total": 11,
+    "bugs_caught": 10,
+    "recall": 0.9090909090909091,
+    "comments_total": 17,
+    "comments_real": 16,
+    "precision": 0.9411764705882353,
+    "clean_prs": 2,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.009241076923076923,
+    "reviewer_cost_p95": 0.012132,
+    "review_latency_mean": 4.973752746143593,
+    "review_latency_p95": 6.996008799877018,
+    "llm_latency_mean": 4.447692307692308,
+    "llm_latency_p95": 6.42,
+    "judge_cost_total": 0.16154,
+    "total_cost": 0.281674
+  },
+  "prs": [
+    {
+      "pr_id": "pr_01",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 786,
+          "severity": "major",
+          "message": "Off-by-one: `len(value) >= self.max_items` rejects a list whose length equals max_items, although the message says \"Must not contain more than N items\". With max_items=3, `[1, 2, 3]` is wrongly rejected. The tests only try lengths 2 and 5, so the boundary is not covered.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment flags the same off-by-one: the >= comparison rejects a list of exactly max_items items, and it proposes the same fix, using >."
+        },
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 785,
+          "severity": "minor",
+          "message": "`list(value)` materializes the entire input before the length check, so a huge or unbounded iterable is fully consumed. This undercuts the goal of rejecting large payloads. It also changes the type of `value` for sets and tuples.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The comment is valid. `list(value)` copies or consumes the whole input before checking its length, even for sized collections where `len()` would do. An oversized or unbounded iterable is fully read before being rejected, which works against the stated goal of rejecting huge payloads. The type-change remark is moot, but the main point is a reasonable minor concern."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.009644,
+      "review_latency": 5.360760999843478,
+      "llm_latency": 4.76,
+      "judge_cost": 0.025556,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_04",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/utils.py",
+          "line": 129,
+          "severity": "critical",
+          "message": "`sep` is inserted before `value`, so the existing call `set_value(d, 'foo.bar', 42)` now binds 42 to `sep` and leaves `value=None`. With an int `sep`, `sep in key` raises TypeError. If `sep` were a string, the value would silently be set to None. Callers elsewhere in the codebase (e.g. schema.py's `_serialize`/`_do_load` helpers) that use the old 3-arg signature break. The PR does not update them.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment says sep is placed before value. Existing 3-arg callers in schema.py then bind the value to sep and leave value as None, which causes a TypeError or silently stores None. That is the same root cause and the same wrong behaviour as the known bug."
+        },
+        {
+          "file": "src/marshmallow/utils.py",
+          "line": 145,
+          "severity": "minor",
+          "message": "An empty `sep=''` makes `'' in key` always true, and `key.split('', 1)` raises ValueError('empty separator'). Even for a plain key like 'foo', this raises instead of setting the value.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The claim is accurate: with `sep=''`, `'' in key` is always True and `str.split('', 1)` raises `ValueError: empty separator`. So even a plain key fails with a confusing error. It is a minor input-validation gap, but a genuine one in the new parameter."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.010682,
+      "review_latency": 4.955246399855241,
+      "llm_latency": 4.47,
+      "judge_cost": 0.023968,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_09",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 1127,
+          "severity": "major",
+          "message": "`if self.places and ...` is falsy for `places=0`. Before, `places=0` produced `Decimal('1')` (not None) and quantized to whole numbers, e.g. Decimal(0).deserialize('12.7') -> Decimal('13'). Now quantization is skipped and `12.7` is returned unchanged. This is a regression in the rounding behaviour.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment pinpoints the falsy check on places=0. It describes the same effect: quantization is skipped and values are no longer rounded to whole numbers. It also suggests the same fix."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.007484,
+      "review_latency": 3.906903099967167,
+      "llm_latency": 3.42,
+      "judge_cost": 0.006048,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_10",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 1174,
+          "severity": "critical",
+          "message": "Typo: \"disabled\" is added to the truthy set (should be \"enabled\"). \"disabled\" is also in the falsy set, so deserializing \"disabled\" is ambiguous: Boolean checks truthy first, so it returns True. Meanwhile lowercase \"enabled\" is not accepted and raises a validation error. This inverts the meaning of a settings value.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment names the same root cause, \"disabled\" in the truthy set where \"enabled\" belongs. It describes the same wrong behaviour: \"disabled\" deserializes to True and \"enabled\" is rejected."
+        },
+        {
+          "file": "tests/test_deserialization.py",
+          "line": 356,
+          "severity": "minor",
+          "message": "Tests cover only title and upper case; lowercase \"enabled\"/\"disabled\" are not tested, which is why the truthy-set typo goes unnoticed. Also no test for serialization/custom sets.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The diff adds \"disabled\" to the truthy set instead of \"enabled\", and the tests skip lowercase. This gap is why the bug goes unnoticed: deserializing \"enabled\" fails and \"disabled\" is ambiguous. The comment is a valid test-gap observation tied to a real bug."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.00947,
+      "review_latency": 4.9323211999144405,
+      "llm_latency": 4.45,
+      "judge_cost": 0.014516000000000001,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_13",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 1576,
+          "severity": "major",
+          "message": "`int(value * microseconds_per_unit)` truncates toward zero, whereas `dt.timedelta(**kwargs)` rounds to the nearest microsecond (round-half-even). Float inputs such as `field.deserialize(0.0000015)` for seconds or `-1.9999999` microseconds can now produce results off by 1 microsecond. Also float multiplication (e.g. 1.1 * 1_000_000 = 1100000.0000000002 or 0.29*1e6 = 289999.99999999994) can truncate down, giving a 1 microsecond error on common values like 0.29 seconds, which is a regression from the previous behaviour.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment points out that int() truncates toward zero, while timedelta rounds to the nearest microsecond. It notes the resulting off-by-one microsecond errors, including for negative values, and proposes the same round() fix."
+        },
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 1576,
+          "severity": "minor",
+          "message": "With inf, `int(inf)` raises OverflowError (caught) and with NaN `int(nan)` raises ValueError (caught), so those are fine, but a value that is a huge int multiplied is exact; however `value` was converted earlier via float/int and for big ints beyond timedelta range `dt.timedelta(microseconds=...)` raises OverflowError which is caught. The result still relies on `value` being a numeric type; if the earlier conversion leaves a Decimal or string-like value, the multiplication may raise TypeError that is not caught.",
+          "real": false,
+          "matched_bug": null,
+          "judge_reason": "Earlier in the method, `value` is converted with float(), and TypeError from that is already caught, so it is always a float when multiplied. The claimed uncaught TypeError from a Decimal or string cannot happen."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.011034,
+      "review_latency": 6.996008799877018,
+      "llm_latency": 6.42,
+      "judge_cost": 0.020572,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_15",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 2000,
+          "severity": "major",
+          "message": "`val.lower()` is called on every deserialized value, but with by_value=True and non-string values (IntEnum, or by_value=fields.Integer) `val` is an int and raises AttributeError instead of a ValidationError or a successful lookup. The constructor builds the lookup with non-string keys for such enums, so the lookup is meant to support them. Example: Enum(IntEnumCls, by_value=fields.Integer, case_insensitive=True).deserialize(1) crashes. Unhashable values (e.g. list from Raw) would also raise TypeError.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment flags the same issue: val.lower() is called on non-string values (ints from by_value), which raises AttributeError, and unhashable input raises TypeError. Its suggested fix matches the known one."
+        },
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 1955,
+          "severity": "minor",
+          "message": "Lowercasing keys can collide: members whose names or values differ only by case (e.g. `RED` and `red`) silently collapse so the last one wins, and the other member becomes undeserializable. Also, when by_value is a Field, string values are matched by the raw member value, which may differ from the field's serialized form.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The comment is correct. The dict comprehension silently overwrites entries when names or values differ only by case. In that situation the earlier member can no longer be deserialized and nothing warns about it."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.012132,
+      "review_latency": 5.584759399993345,
+      "llm_latency": 5.09,
+      "judge_cost": 0.01822,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_17",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/class_registry.py",
+          "line": 99,
+          "severity": "major",
+          "message": "When several classes share a name, get_class now silently returns classes[0]. With two apps each defining UserSchema, fields.Nested(\"UserSchema\") or List(Nested(\"UserSchema\")) will serialize or deserialize with whichever schema was imported first, giving wrong output or validation with no error. The ambiguity error was an intentional safeguard, and its message pointed users to the module-qualified path. Which class wins now depends on import order, which is fragile and hard to debug. Callers that relied on the RegistryError, such as the Nested field, now change behavior.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment matches the known bug: duplicate class names now silently resolve to the first one imported, Nested uses the wrong schema with no error, and the fix is to keep raising RegistryError."
+        },
+        {
+          "file": "tests/test_registry.py",
+          "line": 195,
+          "severity": "minor",
+          "message": "The new test only checks that get_class returns the first class. It drops the Nested-field scenario, so nothing covers how a Nested field behaves with a duplicate name. It also removes the coverage that ambiguous names raise an error, and the test locks in an order-dependent behavior.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The PR makes ambiguous names silently resolve to whichever class registered first, which can bind a Nested field to the wrong schema. The rewritten test drops the Nested scenario and only checks the first-registered class, locking in that order-dependent behavior. The comment correctly flags a real test gap tied to a risky behavior change."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.010272,
+      "review_latency": 6.136885999934748,
+      "llm_latency": 5.64,
+      "judge_cost": 0.02104,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_19",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/utils.py",
+          "line": 33,
+          "severity": "major",
+          "message": "The new check only accepts Sequence/Set instances, but the old version accepted any iterable that wasn't a str/bytes/Mapping. Generators, iterators, Django QuerySets (the original docstring mentions 'queryset'), custom iterable classes, and objects with only __iter__ now return False. For example, Schema(many=True).dump(x for x in items) or dump(queryset) would be treated as a single object instead of a collection. This is a user-visible regression for many=True auto-detection and for List fields given iterables.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment points to the same root cause: the check now accepts only Sequence/Set, so generators, iterators and querysets are rejected. It names the same regression for List fields and suggests the same duck-typed fix."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.008,
+      "review_latency": 4.8112969000358135,
+      "llm_latency": 4.33,
+      "judge_cost": 0.007412,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_21",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/utils.py",
+          "line": 79,
+          "severity": "major",
+          "message": "errors=\"replace\" silently turns invalid bytes into U+FFFD, and the change applies globally. ensure_text_type is also used on the load side: fields.String._deserialize calls it, so input such as b\"caf\\xe9\" is now accepted as \"caf\\ufffd\" instead of raising a ValidationError (\"Not a valid string.\"). This is silent data corruption on untrusted input, and the corrupted value passes validation and may be stored. The old behaviour was only a crash on dump, but the fix also relaxes validation on load.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause: errors='replace' in the shared helper makes String._deserialize accept invalid UTF-8 as U+FFFD instead of raising a validation error. It also recommends limiting the fix to the serialize path. Quoting the error message slightly wrong does not change that it is the same bug."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.007898,
+      "review_latency": 4.9072969001717865,
+      "llm_latency": 4.4,
+      "judge_cost": 0.007292,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_22",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "comments": [
+        {
+          "file": "src/marshmallow/fields.py",
+          "line": 902,
+          "severity": "major",
+          "message": "The flag is read from `self.parent.opts`, but for fields inside containers (List(String()), Dict values, Tuple) the parent is the container field, not a Schema, so `opts` is missing and strip stays False. `List(fields.String())` under `Meta.strip_strings = True` will not strip items, contradicting 'trim all string fields'. Also, `_bind_to_schema` on the container binds inner fields with parent=container.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause: reading opts from self.parent, which is the container field for inner fields. It also describes the same symptom, that strings inside List, Dict and Tuple are not stripped. Its suggested fix of using self.root matches the known fix."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.009446,
+      "review_latency": 4.727762900060043,
+      "llm_latency": 4.17,
+      "judge_cost": 0.007296,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_23",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 0,
+      "comments": [
+        {
+          "file": "tests/test_schema.py",
+          "line": 2527,
+          "severity": "major",
+          "message": "The new test was inserted in the middle of the existing registry test. The original trailing assertions (`pytest.raises(RegistryError)` for `get_class(\"GeneratedSchema\")` etc.) now run inside `test_generated_schema_can_be_registered`, and the original test loses them. In the new test, `GeneratedSchema` was never created, so the check passes trivially, and the original test no longer verifies that unregistered schemas are absent from the registry. The new test also does not clean up its registry entry, which leaks `FromDictPetSchema` into other tests.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The diff shows the new test method inserted before the existing `with pytest.raises(RegistryError)` lines, so those assertions now belong to the new test. This weakens the original test's coverage and is a genuine test bug."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.008538,
+      "review_latency": 4.165998100070283,
+      "llm_latency": 3.54,
+      "judge_cost": 0.00962,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_c2",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.004878,
+      "review_latency": 2.137328000040725,
+      "llm_latency": 1.58,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    },
+    {
+      "pr_id": "pr_c3",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.010656,
+      "review_latency": 6.036217000102624,
+      "llm_latency": 5.55,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "error": null
+    }
+  ]
+}

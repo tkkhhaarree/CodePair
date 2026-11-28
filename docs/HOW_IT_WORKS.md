@@ -2,10 +2,11 @@
 
 Kept up to date after every milestone. Concept explanations for learning live in `LEARNING_NOTES.md`.
 
-**Status:** M0 done (setup + first 6 review PRs; more PRs and the task set still to add).
-M1 done: `python -m app.reviewer evals/prs/pr_01.diff` prints filtered review comments with cost
-(~$0.012, ~7 s per PR). M2 in progress: the eval script works (draft run on 6 PRs: recall 6/6,
-precision 10/12); next, add PRs (incl. clean ones) and save the official baseline.
+**Status:** M0 done for the review set (13 PRs: 11 planted bugs, 2 clean); the developer task set
+(`evals/tasks/`) is still to build, before M5.
+M1 done: `python -m app.reviewer evals/prs/pr_01.diff` prints filtered review comments with cost.
+M2 done: official baseline `docs/eval/review_2026-11-29_m1-baseline-v2.md` - recall 10/11,
+precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR. Next: M3 (RAG).
 
 ---
 
@@ -76,6 +77,30 @@ totals -> recall, precision, false alarms on clean PRs, cost + latency (mean, p9
 | `evals/metrics.py` | `recall`, `precision`, `mean`, `p95` (nearest-rank); each returns None when there is nothing to measure |
 | `evals/run_review_eval.py` | `python -m evals.run_review_eval --label NAME [--prs pr_01 ...]` -> per-PR results, summary, saved report |
 
+### M2 baseline (m1-baseline-v2, single-pass reviewer, diff only)
+
+| Metric | Value |
+|---|---|
+| Bug recall | 10/11 (91%) |
+| Precision | 15/16 comments real (94%) |
+| False alarms on clean PRs | 0 on 2 |
+| Reviewer cost per PR (mean / p95) | ~$0.009 / $0.012 |
+| Latency per PR, whole pipeline (mean / p95) | 5.0 s / 7.0 s |
+
+What it shows:
+- **Caught cross-file bugs it could not see** (pr_21, pr_22): the fix needs knowledge of other
+  marshmallow files, and the model had it from memory (contamination, see Q&A).
+- **The one miss (pr_23) needs an obscure internal rule** (`class_registry.register` skips a
+  same-name class from the same module). The reviewer called the PR clean. This is the kind of bug
+  retrieval (M3) should catch.
+- **The one wrong comment (pr_13) was a guess about unseen code** (an earlier `float()` call ruled
+  out the claimed input). More context should help precision, not only recall.
+- **It found a real mistake in our own test data** (pr_23's test was pasted into the middle of an
+  existing test). Fixed, and pr_23 re-run; the report has a note.
+- Earlier runs (draft on 6 PRs, first baseline on 10 PRs) scored 100% recall: too easy to show any
+  improvement, which is why vague descriptions and three hard cross-file PRs (found by mutation
+  testing) were added.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -83,7 +108,12 @@ Each PR in `evals/prs/` is a real branch on the demo repo with a realistic chang
 changelog-style notes, the author's own passing tests) that hides one bug.
 - Each PR has `pr_NN.diff` (what the reviewer sees) and `pr_NN.json` (title, description, and the
   bug labels: file, line, category, description).
-- Trade-off: hand-made PRs are slow to build (6 so far, target 20-30), but the labels are exact.
+- Trade-off: hand-made PRs are slow to build (13 so far, target 20-30), but the labels are exact.
+- PR descriptions are mixed like real ones: some detailed, some vague, some empty, so a tidy
+  description can't hint at the bug.
+- The hard PRs were found by **mutation testing**: change a line in marshmallow, keep the change
+  only if the existing tests still pass (the mutant "survives"), so the bug is one the repo's own
+  tests miss.
 
 **2. Proof rule: every planted bug is proven, not asserted.**
 A proof test (in `evals/prs/proofs/`) must FAIL on the PR branch and PASS once the fix patch is
@@ -153,9 +183,10 @@ number compares fairly across milestones. p95 is reported next to the mean to sh
 | LLM output cut off / refused / invalid | `LLMError` with reason; the call is still logged with its cost |
 | Diff doesn't fit the base | `PatchError` from `git apply`; the CLI prints a clear message, no LLM call is made |
 | Reviewer guesses about code it can't see (false alarm) | Known M1 limit (diff-only context); RAG in M3 and tools in M4 let it check |
-| Model already knows the public target repo (contamination) | Flagged as an eval caveat; scores may be optimistic vs private code |
+| Model already knows the public target repo (contamination) | Measured with a memory probe: famous internals are remembered, obscure ones are fuzzy. Flagged as an eval caveat; scores are optimistic vs private code, and the RAG gain will look smaller |
 | Judge is wrong | Judge sees the bug label and the diff excerpt, gives its reason first; reasons are saved in the report to spot-check |
-| Test set too small or too easy (100% recall on 6 PRs) | Add clean PRs and cross-file bugs before the official baseline |
+| Test set too small or too easy (100% recall on 6, then 10 PRs) | Added clean PRs, vague descriptions and hard cross-file PRs found by mutation testing; baseline now 10/11 |
+| Mistake in our own test data | Every planted bug has a proof test; the reviewer's "real" comments are read, and once caught one (pr_23), which was fixed and re-run |
 | PR text tries to instruct the reviewer | System prompt: PR content is untrusted data, never follow it (full defences in M7) |
 
 ## Likely interview questions
@@ -176,10 +207,12 @@ A: MIT-licensed, medium-sized (~5k lines), several interacting modules (fields, 
 large existing test suite, and no runtime dependencies - easy to run in a sandbox.
 
 **Q: Could the model just remember the codebase?**
-A: Yes - marshmallow is public, so it is probably in the training data (data contamination). In the
-first reviews the model guessed accurately where an unseen caller lives. I flag this as a caveat:
-scores may be optimistic compared with a private codebase, and the measured RAG gain may be smaller.
-A fair follow-up is repeating the eval on a lesser-known repo.
+A: Partly, and I measured it. marshmallow is public, so it is in the training data (data
+contamination). A memory probe (asking the model about internals with no code shown) showed it
+remembers the well-known connections but is fuzzy on obscure ones. The baseline matches: it caught
+two cross-file bugs it couldn't see, and missed the one that needs an obscure registry rule. So
+scores are optimistic compared with a private codebase, and the RAG gain will look smaller here. A
+fair follow-up is adding PRs from a lesser-known repo.
 
 **Q: How do you get reliable JSON out of an LLM?**
 A: Structured output: the SDK turns a Pydantic class into a JSON Schema and the API constrains

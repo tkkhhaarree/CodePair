@@ -1,8 +1,8 @@
 {
   "id": "pr_04",
   "branch": "pr-04-set-value-sep",
-  "title": "Add sep parameter to utils.set_value for custom path separators",
-  "description": "utils.set_value always splits nested keys on '.'. This adds an optional sep argument so callers can use other separators such as '/'. Docstring and tests updated.",
+  "title": "set_value sep param",
+  "description": "",
   "clean": false,
   "bugs": [
     {
@@ -13,7 +13,9 @@
       "needs_other_files": true
     }
   ],
-  "related_files": ["src/marshmallow/schema.py"],
+  "related_files": [
+    "src/marshmallow/schema.py"
+  ],
   "proof_test": "evals/prs/proofs/test_pr_04.py",
   "fix_patch": "evals/prs/proofs/pr_04_fix.diff"
 }

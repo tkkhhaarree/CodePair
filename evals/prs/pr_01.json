@@ -1,8 +1,8 @@
 {
   "id": "pr_01",
   "branch": "pr-01-list-max-items",
-  "title": "Add max_items option to fields.List",
-  "description": "Adds an optional max_items argument to fields.List so APIs can cap how many items a client may send. Lists longer than max_items are rejected with a clear error message. Generators are supported by materializing them first. Tests included.",
+  "title": "List: max_items",
+  "description": "Needed for the bulk import endpoint, we were getting huge payloads.",
   "clean": false,
   "bugs": [
     {

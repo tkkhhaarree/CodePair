@@ -2,7 +2,7 @@
   "id": "pr_15",
   "branch": "pr-15-enum-case-insensitive",
   "title": "Add case_insensitive option to fields.Enum",
-  "description": "Clients often send enum names or values in a different case ('MALE', 'Black Hair'). This adds case_insensitive=True to fields.Enum, which matches names (or string values with by_value) regardless of case. Non-string enum values are kept as-is in the lookup table. Tests cover both by-name and by-value.",
+  "description": "Clients send enum names in different cases ('MALE'). Adds case_insensitive=True, for names and string values with by_value. Tests for both.",
   "clean": false,
   "bugs": [
     {

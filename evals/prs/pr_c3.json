@@ -2,7 +2,7 @@
   "id": "pr_c3",
   "branch": "pr-c3-string-strip",
   "title": "Add strip option to fields.String",
-  "description": "Adds fields.String(strip=True), which removes leading and trailing whitespace when loading. The default is False, so existing behaviour does not change. Stripping happens after the type check and bytes decoding, so validators such as Length see the stripped value; dumping is unchanged. Tests added.",
+  "description": "Adds String(strip=True) to trim whitespace on load. Off by default. Tests added.",
   "clean": true,
   "bugs": [],
   "related_files": []

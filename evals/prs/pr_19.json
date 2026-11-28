@@ -1,8 +1,8 @@
 {
   "id": "pr_19",
   "branch": "pr-19-is-collection-fast",
-  "title": "Use collections.abc isinstance checks in utils.is_collection",
-  "description": "is_collection is called for every list and nested value during (de)serialization. It relied on hasattr-based duck typing; this replaces it with a single isinstance check against collections.abc Sequence and Set, which is faster and more explicit. Strings and bytes are still excluded. The full test suite passes.",
+  "title": "perf: is_collection",
+  "description": "",
   "clean": false,
   "bugs": [
     {
@@ -13,7 +13,10 @@
       "needs_other_files": true
     }
   ],
-  "related_files": ["src/marshmallow/fields.py", "src/marshmallow/schema.py"],
+  "related_files": [
+    "src/marshmallow/fields.py",
+    "src/marshmallow/schema.py"
+  ],
   "proof_test": "evals/prs/proofs/test_pr_19.py",
   "fix_patch": "evals/prs/proofs/pr_19_fix.diff"
 }

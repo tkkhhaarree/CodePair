@@ -1,8 +1,8 @@
 {
   "id": "pr_17",
   "branch": "pr-17-registry-first-match",
-  "title": "Return the first registered class from get_class when names collide",
-  "description": "class_registry.get_class raises RegistryError when two schemas share a class name, which is surprising when the second one comes from an unrelated module. This returns the first class registered under the name instead; all=True still returns every match. Docstring and test updated.",
+  "title": "Registry: don't crash on duplicate names",
+  "description": "Hit this when two apps had a UserSchema.",
   "clean": false,
   "bugs": [
     {
@@ -13,7 +13,9 @@
       "needs_other_files": true
     }
   ],
-  "related_files": ["src/marshmallow/fields.py"],
+  "related_files": [
+    "src/marshmallow/fields.py"
+  ],
   "proof_test": "evals/prs/proofs/test_pr_17.py",
   "fix_patch": "evals/prs/proofs/pr_17_fix.diff"
 }

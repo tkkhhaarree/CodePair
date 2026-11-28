@@ -1,8 +1,8 @@
 {
   "id": "pr_10",
   "branch": "pr-10-boolean-enabled-disabled",
-  "title": "Accept enabled/disabled in fields.Boolean",
-  "description": "Feature-flag and settings forms often send 'enabled' / 'disabled' instead of true/false. This adds both words (lower, title and upper case) to the default truthy and falsy sets of fields.Boolean.",
+  "title": "Boolean: more accepted values",
+  "description": "Settings UI sends these.",
   "clean": false,
   "bugs": [
     {

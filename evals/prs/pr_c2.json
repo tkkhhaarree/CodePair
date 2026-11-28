@@ -1,8 +1,8 @@
 {
   "id": "pr_c2",
   "branch": "pr-c2-range-format-helper",
-  "title": "Move Range operator wording into helper methods",
-  "description": "Range.__init__ repeated the 'greater than (or equal to)' / 'less than (or equal to)' choice for each message. This moves the choice into two small helpers, _min_op and _max_op, and reuses the result. No behaviour change: the error messages are identical for every combination of min_inclusive and max_inclusive, and the existing tests pass.",
+  "title": "Range cleanup",
+  "description": "Was repeating the same thing three times.",
   "clean": true,
   "bugs": [],
   "related_files": []

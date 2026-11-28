@@ -1,8 +1,8 @@
 {
   "id": "pr_13",
   "branch": "pr-13-timedelta-int-micros",
-  "title": "Build TimeDelta from integer microseconds when deserializing",
-  "description": "TimeDelta._deserialize passed a float in the precision unit straight to timedelta(), which does its own per-unit float arithmetic and can drift for large values. This converts to whole microseconds first, mirroring how _serialize already works through microseconds. Adds a test that large week/hour counts come back exact.",
+  "title": "timedelta fix",
+  "description": "fixes drift for big values",
   "clean": false,
   "bugs": [
     {

@@ -2,7 +2,7 @@
   "id": "pr_09",
   "branch": "pr-09-decimal-places-int",
   "title": "Store Decimal places as int so it can be introspected",
-  "description": "fields.Decimal converted places into a quantize exponent in __init__, so field.places was a Decimal like Decimal('0.01') instead of the int the user passed. Tools that read field metadata (docs generators, apispec plugins) had to reverse that. This keeps places as the original int and builds the exponent when formatting. Behaviour is unchanged.",
+  "description": "field.places was a Decimal like Decimal('0.01') instead of the int the user passed, which made docs/apispec tooling reverse it. Keeps the int and builds the exponent when formatting.",
   "clean": false,
   "bugs": [
     {

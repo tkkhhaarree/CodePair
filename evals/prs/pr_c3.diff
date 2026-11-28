@@ -1,0 +1,74 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..4964c95f 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -884,6 +884,8 @@ class Tuple(Field[tuple]):
+ class String(Field[str]):
+     """A string field.
+ 
++    :param strip: If `True`, strip leading and trailing whitespace when deserializing.
++        Validators run on the stripped value. Serialization is unchanged.
+     :param kwargs: The same keyword arguments that :class:`Field` receives.
+     """
+ 
+@@ -893,6 +895,10 @@ class String(Field[str]):
+         "invalid_utf8": "Not a valid utf-8 string.",
+     }
+ 
++    def __init__(self, *, strip: bool = False, **kwargs: Unpack[_BaseFieldKwargs]):
++        super().__init__(**kwargs)
++        self.strip = strip
++
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
+         if value is None:
+             return None
+@@ -902,9 +908,12 @@ class String(Field[str]):
+         if not isinstance(value, (str, bytes)):
+             raise self.make_error("invalid")
+         try:
+-            return utils.ensure_text_type(value)
++            text = utils.ensure_text_type(value)
+         except UnicodeDecodeError as error:
+             raise self.make_error("invalid_utf8") from error
++        if self.strip:
++            text = text.strip()
++        return text
+ 
+ 
+ class UUID(Field[uuid.UUID]):
+diff --git a/tests/test_deserialization.py b/tests/test_deserialization.py
+index f0ae688c..841ce0dc 100644
+--- a/tests/test_deserialization.py
++++ b/tests/test_deserialization.py
+@@ -324,6 +324,31 @@ class TestFieldDeserialization:
+         with pytest.raises(ValidationError):
+             field.deserialize({})
+ 
++    def test_string_field_strip(self):
++        field = fields.String(strip=True)
++        assert field.deserialize("  foo \t\n") == "foo"
++        assert field.deserialize(b"  foo  ") == "foo"
++        assert field.deserialize("   ") == ""
++        assert field.deserialize("foo") == "foo"
++
++    def test_string_field_strip_still_rejects_non_strings(self):
++        field = fields.String(strip=True)
++        with pytest.raises(ValidationError) as excinfo:
++            field.deserialize(42)
++        assert excinfo.value.args[0] == "Not a valid string."
++
++    def test_string_field_strip_runs_before_validators(self):
++        field = fields.String(strip=True, validate=validate.Length(max=3))
++        assert field.deserialize("  foo  ") == "foo"
++
++    def test_string_field_does_not_strip_by_default(self):
++        field = fields.String()
++        assert field.deserialize("  foo  ") == "  foo  "
++
++    def test_string_field_strip_does_not_change_serialization(self):
++        field = fields.String(strip=True)
++        assert field.serialize("name", {"name": "  foo  "}) == "  foo  "
++
+     def test_boolean_field_deserialization(self):
+         field = fields.Boolean()
+         assert field.deserialize(True) is True

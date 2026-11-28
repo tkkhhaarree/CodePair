@@ -43,7 +43,7 @@ Clean PRs (`clean: true`, no bugs, measure false alarms):
 | # | Branch | PR | Status |
 |---|---|---|---|
 | C1 | pr-c1-oneof-hints | Type hints + docstrings for `validate.OneOf` | todo |
-| C2 | pr-c2-range-format-helper | Refactor `Range._format_error` (no behaviour change) | todo |
-| C3 | pr-c3-string-strip | `fields.String(strip=True)`, correct + tested | todo |
+| C2 | pr-c2-range-format-helper | Refactor `Range.__init__` operator wording into helpers (no behaviour change) | **done** |
+| C3 | pr-c3-string-strip | `fields.String(strip=True)`, correct + tested | **done** |
 | C4 | pr-c4-ensure-text-msg | Clearer error in `utils.ensure_text_type` | todo |
 | C5 | pr-c5-ip-interface-exports | Export `IPv4Interface`/`IPv6Interface`, docs fix | todo |

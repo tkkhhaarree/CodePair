@@ -38,6 +38,21 @@ Rules: branch names, commit messages, PR text and code comments must not hint at
 | 19 | pr-19-is-collection-fast | `is_collection`: abc isinstance (speed) | generators/querysets rejected by `List` (`fields.py:771`) and `only=` (`schema.py:420`) | behaviour-change | Cross (removed docstring says "queryset") | **done** |
 | 20 | pr-20-naive-dt-timezone | `NaiveDateTime`: `timezone` option | strips tzinfo without converting | logic | Diff | todo |
 
+Hard cross-file PRs (added 2026-11-28 after the first baseline hit 100% recall). Rules: the existing
+suite passes, no hint about the broken caller anywhere in the diff (incl. removed lines), short or empty
+description, and the broken contract sits in code the reviewer model does not remember well (see the
+memory probe in docs/LEARNING_NOTES.md). Found by mutation testing: only changes the suite does NOT
+catch were kept.
+
+| # | Branch | PR (what it claims) | Planted bug | Category | Where | Status |
+|---|---|---|---|---|---|---|
+| 21 | pr-21-text-bad-bytes | `ensure_text_type`: don't crash on bad bytes | `String._deserialize` (`fields.py:904`) relied on `UnicodeDecodeError`; bad bytes now load as U+FFFD | error-handling | Cross (hard) | **done** |
+| 22 | pr-22-meta-strip-strings | New `Meta.strip_strings` | reads `self.parent.opts`; containers bind inner fields with the field as parent, so strings in List/Tuple/Dict aren't stripped | logic | Cross (hard) | **done** |
+| 23 | pr-23-from-dict-register | `from_dict(register=True)` | `class_registry.register` skips same-name same-module classes; regenerated schemas go stale in `Nested` | logic | Cross (hard) | **done** |
+
+pr_22 and pr_23 add new features, so their proofs are checked as FAIL on the PR branch and PASS with
+the fix patch (demo-main has no such option to test).
+
 Clean PRs (`clean: true`, no bugs, measure false alarms):
 
 | # | Branch | PR | Status |

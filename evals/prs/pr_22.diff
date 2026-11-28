@@ -1,0 +1,86 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..e559dd6a 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -893,6 +893,14 @@ class String(Field[str]):
+         "invalid_utf8": "Not a valid utf-8 string.",
+     }
+ 
++    #: Strip whitespace on load; set from the schema's ``Meta.strip_strings``.
++    strip = False
++
++    def _bind_to_schema(self, field_name, parent):
++        super()._bind_to_schema(field_name, parent)
++        opts = getattr(self.parent, "opts", None)
++        self.strip = bool(opts and opts.strip_strings)
++
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
+         if value is None:
+             return None
+@@ -902,9 +910,10 @@ class String(Field[str]):
+         if not isinstance(value, (str, bytes)):
+             raise self.make_error("invalid")
+         try:
+-            return utils.ensure_text_type(value)
++            text = utils.ensure_text_type(value)
+         except UnicodeDecodeError as error:
+             raise self.make_error("invalid_utf8") from error
++        return text.strip() if self.strip else text
+ 
+ 
+ class UUID(Field[uuid.UUID]):
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index f68da9d2..0649420d 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -212,6 +212,7 @@ class SchemaOpts:
+         self.dateformat = getattr(meta, "dateformat", None)
+         self.datetimeformat = getattr(meta, "datetimeformat", None)
+         self.timeformat = getattr(meta, "timeformat", None)
++        self.strip_strings = getattr(meta, "strip_strings", False)
+         self.render_module = getattr(meta, "render_module", json)
+         self.index_errors = getattr(meta, "index_errors", True)
+         self.include = getattr(meta, "include", {})
+@@ -381,6 +382,10 @@ class Schema(metaclass=SchemaMeta):
+         """Default format for `DateTime <marshmallow.fields.DateTime>` fields."""
+         timeformat: typing.ClassVar[str]
+         """Default format for `Time <marshmallow.fields.Time>` fields."""
++        strip_strings: typing.ClassVar[bool]
++        """If `True`, `String <marshmallow.fields.String>` fields strip leading and
++        trailing whitespace when deserializing.
++        """
+ 
+         # FIXME: Use a more constrained type here.
+         # ClassVar[RenderModule] doesn't work.
+diff --git a/tests/test_options.py b/tests/test_options.py
+index 2ba7bff6..141acd12 100644
+--- a/tests/test_options.py
++++ b/tests/test_options.py
+@@ -163,3 +163,27 @@ class TestManyOption:
+     def test_explicit_single(self):
+         test = self.ManySchema(many=False)
+         assert test.load({"foo": "bar"}) == {"foo": "bar"}
++
++
++class TestStripStrings:
++    class StripSchema(Schema):
++        name = fields.String()
++        email = fields.Email()
++
++        class Meta:
++            strip_strings = True
++
++    def test_strip_strings_strips_on_load(self):
++        result = self.StripSchema().load(
++            {"name": "  Ann \n", "email": " ann@example.com "}
++        )
++        assert result == {"name": "Ann", "email": "ann@example.com"}
++
++    def test_strip_strings_does_not_change_dump(self):
++        assert self.StripSchema().dump({"name": "  Ann "}) == {"name": "  Ann "}
++
++    def test_strings_are_not_stripped_by_default(self):
++        class PlainSchema(Schema):
++            name = fields.String()
++
++        assert PlainSchema().load({"name": "  Ann "}) == {"name": "  Ann "}

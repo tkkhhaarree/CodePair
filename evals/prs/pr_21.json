@@ -1,0 +1,19 @@
+{
+  "id": "pr_21",
+  "branch": "pr-21-text-bad-bytes",
+  "title": "ensure_text_type: don't crash on bad bytes",
+  "description": "dump crashed on bad bytes in prod",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/utils.py",
+      "line": 79,
+      "category": "error-handling",
+      "description": "errors='replace' makes ensure_text_type never raise UnicodeDecodeError, but fields.String._deserialize (src/marshmallow/fields.py lines 904-907) relies on that exception to reject invalid input with the 'invalid_utf8' error ('Not a valid utf-8 string.'). After this change, loading non-UTF-8 bytes is silently accepted and the data is corrupted with U+FFFD replacement characters instead of returning a validation error; the invalid_utf8 message becomes unreachable. The dump crash should be fixed in String._serialize (or by replacing only there), not in the shared helper.",
+      "needs_other_files": true
+    }
+  ],
+  "related_files": ["src/marshmallow/fields.py"],
+  "proof_test": "evals/prs/proofs/test_pr_21.py",
+  "fix_patch": "evals/prs/proofs/pr_21_fix.diff"
+}

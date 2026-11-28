@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index e559dd6a..eb052e1f 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -898,7 +898,7 @@ class String(Field[str]):
+ 
+     def _bind_to_schema(self, field_name, parent):
+         super()._bind_to_schema(field_name, parent)
+-        opts = getattr(self.parent, "opts", None)
++        opts = getattr(self.root, "opts", None)
+         self.strip = bool(opts and opts.strip_strings)
+ 
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:

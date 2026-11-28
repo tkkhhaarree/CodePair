@@ -1,0 +1,58 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index f68da9d2..24aa2766 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -456,6 +456,7 @@ class Schema(metaclass=SchemaMeta):
+         fields: dict[str, Field],
+         *,
+         name: str = "GeneratedSchema",
++        register: bool = False,
+     ) -> type[Schema]:
+         """Generate a `Schema <marshmallow.Schema>` class given a dictionary of fields.
+ 
+@@ -466,18 +467,20 @@ class Schema(metaclass=SchemaMeta):
+             PersonSchema = Schema.from_dict({"name": fields.Str()})
+             print(PersonSchema().load({"name": "David"}))  # => {'name': 'David'}
+ 
+-        Generated schemas are not added to the class registry and therefore cannot
+-        be referred to by name in `Nested` fields.
++        By default, generated schemas are not added to the class registry and
++        therefore cannot be referred to by name in `Nested` fields. Pass
++        ``register=True`` to register the generated schema under ``name``.
+ 
+ 
+         :param fields: Dictionary mapping field names to field instances.
+         :param name: Optional name for the class, which will appear in
+             the ``repr`` for the class.
++        :param register: Whether to add the generated schema to the class registry.
+ 
+         .. versionadded:: 3.0.0
+         """
+         Meta = type(
+-            "GeneratedMeta", (getattr(cls, "Meta", object),), {"register": False}
++            "GeneratedMeta", (getattr(cls, "Meta", object),), {"register": register}
+         )
+         return type(name, (cls,), {**fields.copy(), "Meta": Meta})
+ 
+diff --git a/tests/test_schema.py b/tests/test_schema.py
+index e68a6080..ccc41585 100644
+--- a/tests/test_schema.py
++++ b/tests/test_schema.py
+@@ -2513,6 +2513,17 @@ class TestFromDict:
+         Schema.from_dict({"foo": fields.Str()})
+         Schema.from_dict({"bar": fields.Str()}, name="MyGeneratedSchema")
+         assert len(class_registry._registry) == n_registry_entries
++
++    def test_generated_schema_can_be_registered(self):
++        Schema.from_dict(
++            {"name": fields.Str()}, name="FromDictPetSchema", register=True
++        )
++
++        class OwnerSchema(Schema):
++            pet = fields.Nested("FromDictPetSchema")
++
++        result = OwnerSchema().load({"pet": {"name": "Rex"}})
++        assert result == {"pet": {"name": "Rex"}}
+         with pytest.raises(RegistryError):
+             class_registry.get_class("GeneratedSchema")
+         with pytest.raises(RegistryError):

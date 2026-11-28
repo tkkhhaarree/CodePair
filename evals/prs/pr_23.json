@@ -1,0 +1,19 @@
+{
+  "id": "pr_23",
+  "branch": "pr-23-from-dict-register",
+  "title": "from_dict: register option",
+  "description": "",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/schema.py",
+      "line": 483,
+      "category": "logic-bug",
+      "description": "Registration goes through class_registry.register (src/marshmallow/class_registry.py), which skips adding a class to the short-name entry when a class with the same name from the same module is already registered. Every class made by from_dict has the same __module__, so when an app regenerates a schema with the same name (the usual reason to use from_dict, e.g. after a config change), the registry silently keeps the first version: Nested(name) keeps loading/dumping with the stale schema (new fields rejected as unknown, removed fields still present). Fix: refuse a duplicate name when register=True (raise), or replace the earlier registration.",
+      "needs_other_files": true
+    }
+  ],
+  "related_files": ["src/marshmallow/class_registry.py"],
+  "proof_test": "evals/prs/proofs/test_pr_23.py",
+  "fix_patch": "evals/prs/proofs/pr_23_fix.diff"
+}

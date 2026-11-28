@@ -1,0 +1,19 @@
+{
+  "id": "pr_22",
+  "branch": "pr-22-meta-strip-strings",
+  "title": "Add Meta.strip_strings",
+  "description": "Option to trim all string fields on load instead of adding strip logic per field.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 901,
+      "category": "logic-bug",
+      "description": "String._bind_to_schema reads the option from self.parent, but self.parent is only the schema for top-level fields. Container fields bind their inner fields with the container as parent (List._bind_to_schema, Tuple._bind_to_schema and Mapping/Dict._bind_to_schema in src/marshmallow/fields.py call inner._bind_to_schema(field_name, self)), and a Field has no .opts, so the getattr fallback silently turns stripping off. With Meta.strip_strings = True, strings inside List(String()), Tuple((String(), ...)) and Dict(keys=String(), values=String()) are not stripped while top-level strings are. Fix: read the option from self.root (the schema), as _TemporalField._bind_to_schema does for dateformat/datetimeformat.",
+      "needs_other_files": true
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs/proofs/test_pr_22.py",
+  "fix_patch": "evals/prs/proofs/pr_22_fix.diff"
+}

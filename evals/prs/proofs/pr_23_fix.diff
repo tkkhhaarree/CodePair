@@ -1,0 +1,15 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index 24aa2766..4f388b3a 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -479,6 +479,10 @@ class Schema(metaclass=SchemaMeta):
+ 
+         .. versionadded:: 3.0.0
+         """
++        if register and name in class_registry._registry:
++            # Every generated class shares one module, so register() would silently
++            # keep the first class with this name and Nested(name) would use it.
++            raise ValueError(f"A schema named {name!r} is already registered.")
+         Meta = type(
+             "GeneratedMeta", (getattr(cls, "Meta", object),), {"register": register}
+         )

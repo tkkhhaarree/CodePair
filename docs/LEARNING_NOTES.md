@@ -266,3 +266,40 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **Both false alarms had the same cause:** the reviewer guessed about code outside the diff
   (`is_collection`, `_unit_to_microseconds_mapping`) and couldn't check. This is the M1 limit that
   M3 (search) and M4 (tools like `read_file`) should fix; precision is the number to watch.
+
+### First baseline on 10 PRs (m1-baseline) and why it wasn't enough
+
+- Recall 8/8 (incl. both cross-file bugs), precision 13/16, 0 false alarms on the 2 clean PRs.
+- **Ceiling effect:** if recall is already 100%, a later improvement (RAG) cannot show up in it.
+  A test that everyone passes measures nothing.
+- **Hints leak through the diff:** the reviewer quoted the *removed* lines (an old test using
+  `Nested("FooSerializer")`, an old docstring saying "queryset"). Removed lines are part of the diff.
+- **Too-tidy PR descriptions are a crutch:** a description that explains exactly what the code
+  should do makes any mismatch obvious. Real descriptions are often vague or empty, so the set now
+  mixes detailed, vague and empty descriptions.
+- **Three kinds of wrong comments:** guessing about unseen code (RAG/tools should fix), low-value
+  nitpicks, and vague "please verify" comments (both are prompt problems, not context problems).
+
+### Memorisation (data contamination), measured
+
+- **Memory probe:** ask the reviewer model, with no code at all, "who calls X in marshmallow?" and
+  compare with the real code. Cost ~$0.01.
+- Result: famous public connections are memorised exactly (`get_class` <- `Nested`, `set_value` <-
+  `Schema._deserialize`); private internals are half-remembered, mixing real and invented callers.
+- So for a public repo, part of the "cross-file" knowledge comes from training, not from the diff.
+  Fair hard tests target code the model does NOT remember well.
+- Careful when checking such probes: search for references, not just calls. `Field.get_value`
+  uses `utils.get_value` as `accessor or utils.get_value` (no call syntax), and a name-only search
+  missed it.
+
+### Mutation testing (how the hard PRs were found)
+
+- **Mutant** = a small plausible change made on purpose. Run the test suite: if tests fail, the
+  mutant is "killed" (the tests protect that behaviour); if all pass, it "survives".
+- Surviving mutants show where a real bug could slip past the tests, and that is where a reviewer is
+  needed. marshmallow has ~99% line coverage, yet `ensure_text_type(errors="replace")` survived:
+  coverage says a line ran, not that its behaviour was checked.
+- **Coverage** (`coverage run -m pytest`, `coverage report -m`) lists lines no test executes; good
+  places to look for survivors. JS equivalent: `jest --coverage`.
+- Most real cross-file bugs come from new code meeting old code the author didn't read (pr_22,
+  pr_23), not from editing heavily tested paths.

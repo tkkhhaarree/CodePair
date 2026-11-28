@@ -1,0 +1,27 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..f7915edf 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -896,6 +896,9 @@ class String(Field[str]):
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
+         if value is None:
+             return None
++        if isinstance(value, bytes):
++            # Output side: never crash on bad bytes. Input stays strict (_deserialize).
++            return value.decode("utf-8", errors="replace")
+         return utils.ensure_text_type(value)
+ 
+     def _deserialize(self, value, attr, data, **kwargs) -> str:
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index 58b45669..0de89d20 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -76,7 +76,7 @@ def timestamp_ms(value: dt.datetime) -> float:
+ 
+ def ensure_text_type(val: str | bytes) -> str:
+     if isinstance(val, bytes):
+-        val = val.decode("utf-8", errors="replace")
++        val = val.decode("utf-8")
+     return str(val)
+ 
+ 

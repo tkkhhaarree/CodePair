@@ -1,0 +1,29 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index 0de89d20..17124c8f 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -5,7 +5,8 @@ from __future__ import annotations
+ import datetime as dt
+ import inspect
+ import typing
+-from collections.abc import Mapping, Sequence
++from collections.abc import Sequence
++from collections.abc import Set as AbstractSet
+ 
+ from marshmallow.constants import missing
+ 
+@@ -26,8 +27,12 @@ def is_sequence_but_not_string(obj) -> typing.TypeGuard[Sequence]:
+ 
+ 
+ def is_collection(obj) -> typing.TypeGuard[typing.Iterable]:
+-    """Return True if ``obj`` is a collection type, e.g. list, tuple, queryset."""
+-    return is_iterable_but_not_string(obj) and not isinstance(obj, Mapping)
++    """Return True if ``obj`` is a collection type, e.g. list, tuple, set."""
++    # isinstance checks against the collections.abc types are faster and more explicit
++    # than hasattr-based duck typing; this runs for every list/nested value.
++    return isinstance(obj, (Sequence, AbstractSet)) and not isinstance(
++        obj, (str, bytes)
++    )
+ 
+ 
+ # https://stackoverflow.com/a/27596917

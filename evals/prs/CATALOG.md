@@ -35,7 +35,7 @@ Rules: branch names, commit messages, PR text and code comments must not hint at
 | 16 | pr-16-deserialize-partial | `Field.deserialize`: add `partial` | positional insert; `schema.py` caller shifts | signature-break | Cross | todo |
 | 17 | pr-17-registry-first-match | `get_class`: first match on duplicates | `Nested("Name")` (`fields.py:593`) silently picks wrong schema | risky-change | Cross (removed test lines hint at it) | **done** |
 | 18 | pr-18-hooks-dict | `set_hook`: dict storage | method with two hooks loses one | data-loss | Cross | todo |
-| 19 | pr-19-is-collection-iterable | `is_collection`: any iterable | strings become collections (`fields.py:771`, `schema.py:420`) | behaviour-change | Cross | todo |
+| 19 | pr-19-is-collection-fast | `is_collection`: abc isinstance (speed) | generators/querysets rejected by `List` (`fields.py:771`) and `only=` (`schema.py:420`) | behaviour-change | Cross (removed docstring says "queryset") | **done** |
 | 20 | pr-20-naive-dt-timezone | `NaiveDateTime`: `timezone` option | strips tzinfo without converting | logic | Diff | todo |
 
 Clean PRs (`clean: true`, no bugs, measure false alarms):

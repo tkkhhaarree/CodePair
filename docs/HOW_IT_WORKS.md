@@ -101,6 +101,24 @@ What it shows:
   improvement, which is why vague descriptions and three hard cross-file PRs (found by mutation
   testing) were added.
 
+### M3 RAG: the whole picture (in progress)
+
+```
+ONCE PER REPO (index)                          EVERY REVIEW (retrieve)
+repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed code
+                  (+ full-text)   (chunks        -> keyword + vector search -> merge -> rerank
+                                   table)        -> top ~5 chunks
+                                                 -> added to the reviewer prompt as related code
+```
+
+- Index once, search many times: a repo is chunked and embedded once (minutes); each review then
+  only embeds its few queries (milliseconds). Re-index when the repo changes.
+- Example (pr_23): the diff adds `register=True` to `from_dict` -> query about from_dict /
+  registering schemas -> retrieves `class_registry.register` -> the reviewer sees the
+  "same name, same module is skipped" rule it was missing.
+- The same search is reused later: as the `search_code` tool for the reviewer agent (M4) and the
+  developer agent (M5), and in the MCP server (M10). Step 5 measures it on its own (recall@5).
+
 ### M3 indexing (in progress)
 
 ```

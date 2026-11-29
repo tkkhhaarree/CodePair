@@ -411,3 +411,29 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   repeat the words (big test files, outlines), and it can't match meaning ("whitespace" vs
   `.strip()`). For a pr_23-style query, `register()` wasn't in the top 5. That's what vector
   search and the reranker are for.
+
+### Embeddings and embedding models (step 3)
+
+- **Embedding** = a list of numbers (a *vector*, e.g. 768 numbers) that stands for the *meaning*
+  of a piece of text or code. Like GPS coordinates, but for meaning: texts that mean similar things
+  get numbers that are close together, even with no word in common.
+  Toy example with 2 numbers instead of 768:
+  `"remove spaces at the ends"` -> `[0.81, 0.12]`, `text.strip()` -> `[0.79, 0.15]` (close),
+  `"connect to the database"` -> `[0.05, 0.93]` (far away).
+- **Closeness** is measured with **cosine similarity**: compares the *direction* of two vectors
+  (1 = same meaning, ~0 = unrelated). Same idea as distance between two points on a map.
+- **Embedding model** = a neural network whose only job is text in -> vector out. It does NOT chat
+  or write text (that's an LLM like Claude). It learned "close = similar" from millions of pairs
+  that belong together (a docstring and its code, a question and its answer), pulled close during
+  training, with unrelated pairs pushed apart. A code-trained model has seen code, so it can place
+  "whitespace" near `.strip()`.
+- **How search uses it:**
+  1. index time, once: embed every chunk, store the vectors (pgvector column in Postgres);
+  2. search time: embed the query with the SAME model, return the chunks whose vectors are closest.
+  The same model must be used for both sides; a different model = different "map", so vectors
+  can't be compared. Changing the model means re-embedding everything.
+- **Keyword vs vector search:** keyword = shares the words (exact names like `RegistryError`);
+  vector = shares the meaning (no shared words needed, but fuzzier on exact names). Hybrid search
+  (step 4) uses both.
+- Runs **locally** (sentence-transformers + PyTorch on the CPU): no API cost, and the code never
+  leaves the machine.

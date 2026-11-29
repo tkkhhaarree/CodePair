@@ -374,6 +374,29 @@ log usage -> check `stop_reason` -> validate with Pydantic.
     (more and rarer matching words = higher).
   - **`GENERATED ALWAYS AS (...) STORED`**: Postgres computes the column itself on every insert.
   - **GIN index** on the tsvector = fast word lookup (like a Mongo text index).
+- **The pieces of a search query**, on a tiny example
+  (`articles(id, body, tsv GENERATED ALWAYS AS (to_tsvector('english', body)) STORED)`):
+  ```sql
+  SELECT id, ts_rank(tsv, to_tsquery('english', 'cats')) AS score
+  FROM articles
+  WHERE tsv @@ to_tsquery('english', 'cats')
+  ORDER BY score DESC;
+  ```
+  - **`to_tsvector('english', body)`** processes a *document* once, when stored:
+    `'The cat sat on the mat'` -> `'cat':2 'mat':6 'sat':3` (common words dropped, words stemmed,
+    numbers = positions).
+  - **`to_tsquery('english', 'cats | running')`** processes the *search*, every time:
+    -> `'cat' | 'run'`. Arg 1 = language config (stemming rules + common-word list): **must be the
+    same config as the stored column**, or the two sides stem differently and never match. Arg 2 =
+    words in query syntax (`&` AND, `|` OR, `!` NOT); that's why `or_query()` strips symbols.
+  - **`tsv @@ query`** (in `WHERE`) = does this row match? true/false. Filters rows; the GIN index
+    makes it fast. Rows with none of the words are dropped, not scored low.
+  - **`ts_rank(tsv, query)`** (in `SELECT`) = how well? More occurrences and more of the query's
+    words = higher. `AS score` names it so `ORDER BY score DESC` puts the best first.
+  - The query appears twice because one filters (`@@`) and one scores (`ts_rank`); in our code
+    both use the same `%(q)s` placeholder.
+- **"Closest" = mentions the words more, not closer in meaning.** "cats" finds cat/cats/Cat, but
+  not "kitten", "feline" or a typo. Meaning is what vector search (step 3) adds.
 - **Code names vs English search:** Postgres splits `ensure_text_type` at underscores but keeps
   `RegistryError` as one word, so CamelCase names get their word parts added before indexing, and
   queries go through the same function (both sides must be split the same way).

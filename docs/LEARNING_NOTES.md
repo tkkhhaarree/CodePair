@@ -437,3 +437,8 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   (step 4) uses both.
 - Runs **locally** (sentence-transformers + PyTorch on the CPU): no API cost, and the code never
   leaves the machine.
+- **"Closest vector" is not the same as "what the reviewer needs."** Vector search on the changed
+  code returns code that *looks alike* (other fields' `_deserialize`), but the code a change
+  *depends on* often looks nothing like it (`from_dict` vs `class_registry.register`). Names found
+  in the diff (calls, imports) find those callees/callers by keyword. So the final context is the
+  top few after merging keyword + vector results and reranking, not just the nearest vectors.

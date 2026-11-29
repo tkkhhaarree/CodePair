@@ -51,3 +51,22 @@ class ReviewResult(BaseModel):
 
     summary: str = Field(description="One or two sentences on the PR overall.")
     comments: list[ReviewComment]
+
+
+ChunkKind = Literal["module", "class", "function", "method", "window"]
+
+
+class CodeChunk(BaseModel):
+    """One searchable piece of a repo: a function, a method, a class outline or a file outline.
+
+    `window` = a plain block of lines, used for files in a language we have no parser entry for.
+    """
+
+    id: str  # unique: "<path>::<qualname>", e.g. "src/pkg/fields.py::String._deserialize"
+    path: str  # repo-relative, forward slashes
+    language: str  # "python", or "text" for the line-window fallback
+    kind: ChunkKind
+    qualname: str  # "String._deserialize", "register", "<module>", "lines 1-60"
+    start_line: int  # 1-based, inclusive, in the original file
+    end_line: int
+    text: str  # what gets embedded, searched and shown to the LLM

@@ -101,6 +101,23 @@ What it shows:
   improvement, which is why vague descriptions and three hard cross-file PRs (found by mutation
   testing) were added.
 
+### M3 indexing (in progress)
+
+```
+git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunks:
+                                              |        function, method (with its class line),
+                                              |        class outline, module outline
+                                              +- no --> 60-line windows (fallback)
+```
+
+| Module | Job (input -> output) |
+|---|---|
+| `app/languages.py` | `LanguageSpec` per language (extensions, grammar, node types); `language_for(path)`. The only place that names a language |
+| `app/index/chunk.py` | repo folder -> list of `CodeChunk` (`chunk_repo`, `chunk_file`). CLI: `python -m app.index.chunk <repo> [name]` |
+
+marshmallow: 1179 chunks from 37 files (692 methods, 269 functions, 181 classes, 37 modules),
+median 9 lines.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -170,6 +187,17 @@ the judge. The judge is a stronger model than the reviewer and writes its reason
 alone. Later milestones add work outside the LLM call (search, tools), so only the whole-pipeline
 number compares fairly across milestones. p95 is reported next to the mean to show slow outliers.
 
+**15. One chunk per method, not per class.** (M3) Small chunks give precise search hits and focused
+prompt text; a whole-class chunk gets one blurry vector and wastes prompt space. Each method chunk
+starts with its class line, and class/module chunks are outlines, so context isn't lost.
+
+**16. Language support is a plug-in.** (M3) Only the chunker, linter, test runner and sandbox
+image depend on the language. Each language is one `LanguageSpec` entry; the rest of `app/` never
+names a language. Only Python is filled in; unknown languages fall back to line windows.
+
+**17. git decides which files belong to the repo.** (M3) `git ls-files` instead of hard-coded
+folders: works with any layout and skips `.venv`, build output and git-ignored files.
+
 ## Failure modes and how they are handled
 
 | Failure | Handling |
@@ -226,3 +254,13 @@ problem. You need both: a bot that comments on everything has high recall and is
 A: The average hides slow outliers. p95 is the time 95% of reviews finish within, so it tells you
 what nearly every user experiences. I time the whole review and the LLM call separately, because
 RAG and tools add time outside the LLM call.
+
+**Q: How do you chunk code for RAG, and why that way?**
+A: With tree-sitter, along real boundaries: one chunk per function and method, plus outline chunks
+for classes and files. Small chunks make search precise and keep the prompt short; each method
+keeps its class line for context. Repeated names get unique ids from the full name and file.
+
+**Q: Could this work on a JavaScript repo?**
+A: The language-specific parts are isolated in one entry per language (grammar, node types, later
+the linter and test command). Adding JS means one entry plus the tree-sitter-javascript grammar;
+search, prompts and agents don't change.

@@ -68,6 +68,19 @@ Python has no per-project packages by default, so without a venv everything inst
 - **`argparse`** = command-line options (= `yargs`/`commander` in Node): `--label m1` becomes `args.label`.
 - **`time.perf_counter()`** = a stopwatch (= `performance.now()`); only the difference between
   two readings means anything.
+- **`pathlib`:** `root / "src" / "a.py"` joins paths with `/` (= `path.join`), right separator on
+  every OS; `p.read_text(encoding="utf-8")` = `fs.readFileSync(p, "utf8")`.
+- **`append` vs `extend`:** `xs.append([1, 2])` adds ONE item (a list) -> `[[1, 2]]`;
+  `xs.extend([1, 2])` adds each item -> `[1, 2]` (= `push(list)` vs `push(...list)`).
+- **Don't grow a list while looping over it:** `for x in xs: xs.append(...)` keeps going over the
+  new items too (the loop runs to the list's *current* end). Collect into a separate list.
+- **A function with no `return` returns `None`** (= JS `undefined`).
+- **Keep `try` small:** wrap only the line that can raise, so a different bug with the same error
+  type elsewhere isn't silently swallowed. `continue` = skip to the next loop item.
+- **`@dataclass(frozen=True)`** = a class that is just named fields, read-only after creation
+  (like a plain object you `Object.freeze`). Pydantic models are for data that needs validation.
+- **`@cache`** (functools) remembers a function's result per argument: build something once, reuse it.
+- **`Counter`** counts things: `Counter(c.kind for c in chunks)` -> `{"method": 692, ...}`.
 
 ## Docker
 
@@ -303,3 +316,51 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   places to look for survivors. JS equivalent: `jest --coverage`.
 - Most real cross-file bugs come from new code meeting old code the author didn't read (pr_22,
   pr_23), not from editing heavily tested paths.
+
+## RAG over the codebase (M3)
+
+- **RAG (retrieval-augmented generation)** = search first, then put what you found into the
+  prompt. The M1 reviewer only sees the diff; pr_23 was missed because the rule it needed lived in
+  `class_registry.register`, a file the reviewer never saw. RAG fetches such code.
+- Why not send whole files: too big (fields.py ~2,000 lines), costly, and the important 10 lines get
+  buried. So the repo is cut into small **chunks**, and only the best few go into the prompt.
+
+### Chunking (step 1, `app/index/chunk.py`)
+
+- **Cut on real boundaries** (functions, methods, classes), not every N lines, so no chunk holds
+  half a function.
+- **Chunk size choice:** one chunk per *method* (chosen) vs one per *whole class*. Small chunks
+  give precise search hits and focused prompt text; one vector for a 400-line class is a blurry
+  average of many topics. Cost: more chunks (marshmallow: 1179; median 9 lines).
+- **Keep context on small chunks:** a method chunk starts with its class line
+  (`class String(Field):`). Class and module chunks are **outlines** (a table of contents: every
+  `def` line kept, bodies replaced by `...`).
+- **Same method name in many classes** (`_deserialize` x25): the id holds the full name
+  (`fields.py::String._deserialize`), so nothing is confused; the search query and the reranker pick
+  the right one. Same name twice in one *file* (`typing.overload`, property setters) gets `#2`.
+- Inherited methods are not copied into the child class's chunks; the class line names the parent,
+  and following the chain is a job for the M4 tools.
+
+### tree-sitter
+
+- Turns code into a **syntax tree** (= what Babel/ESLint's parser does in JS): every node has a
+  type (`function_definition`, `class_definition`), children, and its start/end position.
+- **One engine + one grammar package per language** (`tree-sitter-python`,
+  `tree-sitter-javascript`, 100+ languages). Grammars name nodes differently (Python
+  `function_definition` vs JS `function_declaration` / `method_definition`), so we keep a small
+  table per language.
+- **Tolerates broken code:** a syntax error doesn't stop the rest of the file being chunked
+  (Python's built-in `ast` would fail on the whole file).
+- Positions are in **bytes**, not characters: slice the UTF-8 bytes, or a `é` earlier in the file
+  shifts every cut.
+
+### Making CodePair language-agnostic (plug-in point)
+
+- Only four parts depend on the language: the **chunker**, the **linter** (ruff / eslint), the
+  **test runner** (pytest / jest) and the **sandbox image**. Search, embeddings, prompts, agents
+  and evals are just text.
+- So each language is one entry (`app/languages.py`: extensions, grammar, node types; linter and
+  test command added later). Adding JS = one entry + the grammar package. Like an adapter in JS: one
+  interface, one adapter per language. Unknown languages fall back to 60-line chunks.
+- **`git ls-files`** lists the files to index: works for any folder layout and skips `.venv`,
+  build output and anything in `.gitignore` (no hard-coded `src/`).

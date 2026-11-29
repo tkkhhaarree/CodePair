@@ -442,3 +442,13 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   *depends on* often looks nothing like it (`from_dict` vs `class_registry.register`). Names found
   in the diff (calls, imports) find those callees/callers by keyword. So the final context is the
   top few after merging keyword + vector results and reranking, not just the nearest vectors.
+- **From a changed line to the context to fetch** (signals besides vector closeness):
+  1. **The enclosing function:** the changed line's number falls inside a chunk's
+     `start_line..end_line`, so the whole changed function/method is the unit, not one line.
+  2. **Names used in the change** (calls, attributes, imports): keyword search finds where they are
+     defined -> **callees** (`self.parent`, `_bind_to_schema` -> List/Dict's `_bind_to_schema`).
+  3. **The changed function's own name:** chunks that mention it -> **callers** and **tests**.
+  4. **Same file:** its module outline and the class header (structure around the change).
+  5. **Meaning:** vector search on the changed code -> **similar code** (same pattern elsewhere).
+  Then merge and rerank. Search is a cheap *approximation* of a call graph; exact "who calls X"
+  tools (`find_usages`) come in M4, where the agent can also decide to look further itself.

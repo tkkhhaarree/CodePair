@@ -452,3 +452,14 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   5. **Meaning:** vector search on the changed code -> **similar code** (same pattern elsewhere).
   Then merge and rerank. Search is a cheap *approximation* of a call graph; exact "who calls X"
   tools (`find_usages`) come in M4, where the agent can also decide to look further itself.
+- **Reranking is NOT vector closeness.** It uses a **cross-encoder**: a model that reads the query
+  and ONE candidate chunk *together* in a single pass and outputs a relevance score ("how well does
+  this chunk answer this query?"), learned from pairs labelled relevant / not relevant.
+  - Embedding model = **bi-encoder**: query and chunk are turned into vectors *separately*, then
+    compared. Fast, because chunk vectors are computed once at index time, but the two never
+    "see" each other, so detail is lost.
+  - Cross-encoder: sees both at once (can notice "this chunk calls the function in the query"),
+    so it's more accurate, but slow: nothing can be precomputed, one model run per (query, chunk)
+    pair. So it only reranks the top ~20-50 candidates from the fast searches.
+  - Like hiring: the fast searches shortlist CVs by keywords and overall fit; the reranker is the
+    interview, done only for the shortlist.

@@ -364,3 +364,27 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   interface, one adapter per language. Unknown languages fall back to 60-line chunks.
 - **`git ls-files`** lists the files to index: works for any folder layout and skips `.venv`,
   build output and anything in `.gitignore` (no hard-coded `src/`).
+
+### Keyword search in Postgres (step 2, `app/index/store.py`, `app/retrieve/keyword.py`)
+
+- Postgres = normal SQL (like MySQL) plus extras. Used here:
+  - **`tsvector`**: a document's words, reduced to their stem (`registered` -> `regist`), common
+    words like "the" dropped. **`to_tsquery('english', 'a | b')`** = the query (`|` OR, `&` AND).
+  - **`tsv @@ query`** = "does this document match?"; **`ts_rank(tsv, query)`** = how well
+    (more and rarer matching words = higher).
+  - **`GENERATED ALWAYS AS (...) STORED`**: Postgres computes the column itself on every insert.
+  - **GIN index** on the tsvector = fast word lookup (like a Mongo text index).
+- **Code names vs English search:** Postgres splits `ensure_text_type` at underscores but keeps
+  `RegistryError` as one word, so CamelCase names get their word parts added before indexing, and
+  queries go through the same function (both sides must be split the same way).
+- **OR, not AND,** for search queries: a long query with AND almost never matches anything.
+- **Placeholders, never string pasting:** `conn.execute("... WHERE repo = %(repo)s", {"repo": r})`
+  (= `$1` in Node `pg`), so values can't inject SQL. f-strings only for our own constants.
+- **One transaction for a re-index** (delete old rows + insert new): all or nothing, so a crash
+  never leaves half a repo. `with conn:` commits on success, rolls back on error.
+- `row.pop("score")` removes a key from a dict and returns its value; `CodeChunk(**row)` builds a
+  model from a dict whose keys match its fields.
+- **First result: keyword search alone is weak.** By default `ts_rank` favours long chunks that
+  repeat the words (big test files, outlines), and it can't match meaning ("whitespace" vs
+  `.strip()`). For a pr_23-style query, `register()` wasn't in the top 5. That's what vector
+  search and the reranker are for.

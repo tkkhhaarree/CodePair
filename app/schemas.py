@@ -70,3 +70,11 @@ class CodeChunk(BaseModel):
     start_line: int  # 1-based, inclusive, in the original file
     end_line: int
     text: str  # what gets embedded, searched and shown to the LLM
+
+
+class SearchHit(BaseModel):
+    """One search result: a chunk and how well it matched (higher = better; scale depends on
+    the search method, so scores from different methods can't be compared directly)."""
+
+    chunk: CodeChunk
+    score: float

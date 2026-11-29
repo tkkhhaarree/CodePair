@@ -9,6 +9,7 @@ dependencies = [
     "python-dotenv",   # loads .env into environment variables
     "tree-sitter",          # parser engine: code -> syntax tree (M3 chunking)
     "tree-sitter-python",   # its Python grammar; one package per language
+    "psycopg[binary]",      # Postgres driver (= the `pg` package in Node)
 ]
 
 [project.optional-dependencies]

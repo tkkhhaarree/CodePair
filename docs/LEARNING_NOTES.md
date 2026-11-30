@@ -481,14 +481,6 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   only the eval runs.
 - Labels can be wrong too (the pr_23 test-data mistake), so they are fixed in git and the affected
   PR re-run, with a note in the report.
-- **Models that need `trust_remote_code=True`** ship their own Python code in the model repo, and
-  the library runs it on load. Two risks: it runs someone else's code on your machine, and it can
-  break when the libraries move on. Seen for real: `jina-embeddings-v2-base-code`'s code imports a
-  helper that `transformers` 5 removed, so it no longer loads. Prefer models the library supports
-  natively (no custom code), and pin the exact model version (`revision=<commit sha>`).
-- Quick sanity check of an embedding model (toy test, cosine similarity to the query
-  "strip whitespace from a string"): `text.strip()` function 0.68, `String._deserialize` 0.48,
-  `psycopg.connect` 0.34. Related code scores higher, unrelated lower, with no shared words needed.
 
 ### Vector search in Postgres (step 3, `app/index/embed.py`, `app/retrieve/vector.py`)
 
@@ -512,6 +504,14 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   - "a schema registered twice under the same name from the same module" -> registry *tests* fill
     the top 5; `class_registry.register` itself isn't there yet. Tests describe behaviour in plain
     words, so they sit close to plain-English queries.
+- **Models that need `trust_remote_code=True`** ship their own Python code in the model repo, and
+  the library runs it on load. Two risks: it runs someone else's code on your machine, and it can
+  break when the libraries move on. Seen for real: `jina-embeddings-v2-base-code`'s code imports a
+  helper that `transformers` 5 removed, so it no longer loads. Prefer models the library supports
+  natively (no custom code), and pin the exact model version (`revision=<commit sha>`).
+- Quick sanity check of an embedding model (toy test, cosine similarity to the query
+  "strip whitespace from a string"): `text.strip()` function 0.68, `String._deserialize` 0.48,
+  `psycopg.connect` 0.34. Related code scores higher, unrelated lower, with no shared words needed.
 - **What is stored vs not:** each chunk row holds its text AND its embedding (one row, two forms
   of the same chunk). The *query's* embedding is never stored: it's made at search time, compared
   with the stored ones inside the SQL query, then thrown away.

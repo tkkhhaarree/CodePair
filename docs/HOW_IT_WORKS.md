@@ -26,6 +26,33 @@ CodePair (this repo)                       marshmallow demo repo (D:\marshmallow
   docker-compose   Postgres + Redis
 ```
 
+### Key files at a glance
+
+```
+TEST DATA (evals/prs/)              REVIEWER (app/)                        EVAL (evals/)
+pr_NN.diff ----------------------> reviewer/load.py  (diff+title+desc only)
+pr_NN.json (title, desc,  --+         |
+            bugs = answer key)|        v
+proofs/ (test + fix: proof)  |     reviewer/review.py  review_diff()  <------- run_review_eval.py
+                             |       |- diff.py      parse diff, number lines     |  for each PR
+                             |       |- lint.py      rebuild PR code, run ruff    |
+                             |       |- reviewer/prompt.py  rules + PR as data    |
+                             |       |- llm/         Claude call, cost log        |
+                             |       |- reviewer/filter.py  drop bad comments     |
+                             |       v                                            v
+                             |     ReviewOutput (comments) ------------------> judge.py
+                             +------------------------------------------------>  (same bug? real?)
+                                                                                  |
+                                                                    metrics.py -> docs/eval/ report
+
+RAG (M3, being built)
+marshmallow repo -> index/chunk.py (+ languages.py)  -> index/store.py (Postgres, via db.py)
+                    split into functions/classes        save chunks + full-text index
+                                                            |
+                              retrieve/keyword.py  <--------+   (step 3: embed.py + vector search)
+                              search the chunks
+```
+
 - **Target codebase:** marshmallow 4.4.0 (MIT, ~5k lines of source, 1192 tests, no runtime
   dependencies). Forked to https://github.com/tkkhhaarree/marshmallow, branch `demo-main` from tag 4.4.0.
 - **Infra:** Docker Compose runs Postgres 16 with pgvector (for M3 search) and Redis (for the M8 queue).

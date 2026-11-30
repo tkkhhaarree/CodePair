@@ -91,14 +91,6 @@ Postgres and Redis could be installed locally. Docker is used for three reasons:
 3. Deploy - the same compose file runs on EC2.
 
 
-## Eval design (M0/M2)
-
-- The eval script is plain Python, not an agent. It runs the reviewer on each PR (diff + title +
-  description only - never the bug labels), then matches comments to planted bugs by file and
-  line (within ~3 lines), then asks an **LLM judge** (one call, no codebase access) "same bug?".
-- **Proof rule:** each planted bug has a proof test that FAILS on the PR branch and PASSES with the
-  fix patch applied. This proves the bug is real, not just our opinion.
-
 ## Why M1 (single-pass reviewer) exists
 
 The simplest reviewer that could work: diff + PR text in, one LLM call, structured comments out.
@@ -187,14 +179,13 @@ losing it would cost recall. Trade-off: a reworded duplicate can slip through.
   false alarms; M3 (RAG) / M4 (tools) should let it check instead of guess.
 - pr_04: caught the cross-file signature break without seeing `schema.py`, by general reasoning
   ("reordering positional params breaks callers") - it could not *confirm* the caller location.
-- **Data contamination:** marshmallow is public, so the model has probably seen its code in
-  training and may partly *remember* it rather than reason. Scores may be optimistic vs a private
-  codebase, and the measured RAG gain may be smaller. A fair follow-up: test on a lesser-known repo.
+- marshmallow is public, so part of this may be memory rather than reasoning (see "Memorisation
+  (data contamination), measured" below).
 - Cost ~ $0.012 and ~7 s per PR on Sonnet 5.5 at effort medium.
 
 ## Structured output (M1)
 
-**Pydantic** - Python's zod. A class describes a data shape; Pydantic validates real data against it,
+**Pydantic** - like a TypeScript interface that is also checked at runtime. A class describes a data shape; Pydantic validates real data against it,
 converts to/from JSON, and can produce a JSON Schema of itself. Used by FastAPI and LangGraph too.
 - `Literal["a", "b"]` = TS union `"a" | "b"`; becomes an enum in JSON Schema.
 - `str | None` = `string | null`.
@@ -265,7 +256,8 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **What we time:** two numbers. *Review latency* = the whole `review_diff()` (parse + ruff + LLM
   + post-filter). *LLM latency* = only the Claude call. M3/M4 add work outside the LLM call
   (search, tools), so the whole-pipeline number is the honest one to compare.
-- **How the eval works, per PR:** reviewer gets diff + title + description only -> for each
+- **How the eval works, per PR** (plain Python, not an agent; the judge is one LLM call per
+  question, with no codebase access): reviewer gets diff + title + description only -> for each
   planted bug, comments on the same file within +-3 lines are candidates and the judge answers
   "same bug?" (first yes = caught) -> every comment that didn't catch a bug is judged "real
   problem?" -> totals -> report saved as `.md` (for people) and `.json` (for comparing runs).
@@ -299,8 +291,9 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   compare with the real code. Cost ~$0.01.
 - Result: famous public connections are memorised exactly (`get_class` <- `Nested`, `set_value` <-
   `Schema._deserialize`); private internals are half-remembered, mixing real and invented callers.
-- So for a public repo, part of the "cross-file" knowledge comes from training, not from the diff.
-  Fair hard tests target code the model does NOT remember well.
+- So for a public repo, part of the "cross-file" knowledge comes from training, not from the diff:
+  scores are optimistic vs a private codebase, and the measured RAG gain will look smaller. Fair
+  hard tests target code the model does NOT remember well; a fair follow-up is a lesser-known repo.
 - Careful when checking such probes: search for references, not just calls. `Field.get_value`
   uses `utils.get_value` as `accessor or utils.get_value` (no call syntax), and a name-only search
   missed it.
@@ -324,6 +317,13 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   `class_registry.register`, a file the reviewer never saw. RAG fetches such code.
 - Why not send whole files: too big (fields.py ~2,000 lines), costly, and the important 10 lines get
   buried. So the repo is cut into small **chunks**, and only the best few go into the prompt.
+- **The parts and which model each uses:**
+  | Part | Model? | When |
+  |---|---|---|
+  | Keyword search | none: Postgres word matching (`tsvector`) | every search |
+  | Vector search | **embedding model** (GTE, a bi-encoder): reads ONE text, outputs its vector | every chunk once at index time + each query at search time |
+  | Reranking (step 4) | **reranker** (a cross-encoder, a separate model): reads query + chunk TOGETHER, outputs a score | only the shortlist, at search time |
+  | Reviewing | Claude | once per review, with the diff + top ~5 chunks |
 
 ### Chunking (step 1, `app/index/chunk.py`)
 
@@ -367,36 +367,36 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 
 ### Keyword search in Postgres (step 2, `app/index/store.py`, `app/retrieve/keyword.py`)
 
-- Postgres = normal SQL (like MySQL) plus extras. Used here:
-  - **`tsvector`**: a document's words, reduced to their stem (`registered` -> `regist`), common
-    words like "the" dropped. **`to_tsquery('english', 'a | b')`** = the query (`|` OR, `&` AND).
-  - **`tsv @@ query`** = "does this document match?"; **`ts_rank(tsv, query)`** = how well
-    (more and rarer matching words = higher).
-  - **`GENERATED ALWAYS AS (...) STORED`**: Postgres computes the column itself on every insert.
-  - **GIN index** on the tsvector = fast word lookup (like a Mongo text index).
-- **The pieces of a search query**, on a tiny example
-  (`articles(id, body, tsv GENERATED ALWAYS AS (to_tsvector('english', body)) STORED)`):
+- Postgres = normal SQL (like MySQL) plus extras. A tiny example with every piece:
   ```sql
+  CREATE TABLE articles (
+    id int, body text,
+    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', body)) STORED
+  );
+  CREATE INDEX ON articles USING GIN (tsv);
+
   SELECT id, ts_rank(tsv, to_tsquery('english', 'cats')) AS score
   FROM articles
   WHERE tsv @@ to_tsquery('english', 'cats')
   ORDER BY score DESC;
   ```
-  - **`to_tsvector('english', body)`** processes a *document* once, when stored:
-    `'The cat sat on the mat'` -> `'cat':2 'mat':6 'sat':3` (common words dropped, words stemmed,
-    numbers = positions).
-  - **`to_tsquery('english', 'cats | running')`** processes the *search*, every time:
+  - **`to_tsvector('english', body)`** turns a *document* into its word list (a `tsvector`), once,
+    when stored: `'The cat sat on the mat'` -> `'cat':2 'mat':6 'sat':3` (common words dropped,
+    words reduced to their stem, numbers = positions).
+  - **`GENERATED ALWAYS AS (...) STORED`**: Postgres fills that column itself on every insert.
+  - **GIN index** on it = fast word lookup (like a Mongo text index).
+  - **`to_tsquery('english', 'cats | running')`** turns the *search* into a query, every time:
     -> `'cat' | 'run'`. Arg 1 = language config (stemming rules + common-word list): **must be the
-    same config as the stored column**, or the two sides stem differently and never match. Arg 2 =
+    same as the stored column's**, or the two sides stem differently and never match. Arg 2 =
     words in query syntax (`&` AND, `|` OR, `!` NOT); that's why `or_query()` strips symbols.
-  - **`tsv @@ query`** (in `WHERE`) = does this row match? true/false. Filters rows; the GIN index
-    makes it fast. Rows with none of the words are dropped, not scored low.
+  - **`tsv @@ query`** (in `WHERE`) = does this row match? true/false. Rows with none of the words
+    are dropped, not scored low.
   - **`ts_rank(tsv, query)`** (in `SELECT`) = how well? More occurrences and more of the query's
-    words = higher. `AS score` names it so `ORDER BY score DESC` puts the best first.
-  - The query appears twice because one filters (`@@`) and one scores (`ts_rank`); in our code
-    both use the same `%(q)s` placeholder.
+    words = higher. `AS score` names it for `ORDER BY score DESC`.
+  - The query appears twice because one filters and one scores; in our code both use the same
+    `%(q)s` placeholder.
 - **"Closest" = mentions the words more, not closer in meaning.** "cats" finds cat/cats/Cat, but
-  not "kitten", "feline" or a typo. Meaning is what vector search (step 3) adds.
+  not "kitten", "feline" or a typo.
 - **Code names vs English search:** Postgres splits `ensure_text_type` at underscores but keeps
   `RegistryError` as one word, so CamelCase names get their word parts added before indexing, and
   queries go through the same function (both sides must be split the same way).
@@ -409,125 +409,114 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   model from a dict whose keys match its fields.
 - **First result: keyword search alone is weak.** By default `ts_rank` favours long chunks that
   repeat the words (big test files, outlines), and it can't match meaning ("whitespace" vs
-  `.strip()`). For a pr_23-style query, `register()` wasn't in the top 5. That's what vector
-  search and the reranker are for.
+  `.strip()`). For a pr_23-style query, `register()` wasn't in the top 5.
 
 ### Embeddings and embedding models (step 3)
 
-- **Embedding** = a list of numbers (a *vector*, e.g. 768 numbers) that stands for the *meaning*
-  of a piece of text or code. Like GPS coordinates, but for meaning: texts that mean similar things
-  get numbers that are close together, even with no word in common.
-  Toy example with 2 numbers instead of 768:
+- **Embedding** = a list of numbers (e.g. 768) that stands for the *meaning* of a piece of text or
+  code. Like GPS coordinates, but for meaning: texts that mean similar things get numbers that are
+  close together, even with no word in common. Toy example with 2 numbers instead of 768:
   `"remove spaces at the ends"` -> `[0.81, 0.12]`, `text.strip()` -> `[0.79, 0.15]` (close),
   `"connect to the database"` -> `[0.05, 0.93]` (far away).
-- **Vector vs embedding:** a *vector* is just a list of numbers (like a JS array of numbers); an *embedding* is a vector made by a model to stand for meaning. Every embedding is a vector, not every vector is an embedding. In RAG talk the two words are used interchangeably.
-- **Closeness** is measured with **cosine similarity**: compares the *direction* of two vectors
-  (1 = same meaning, ~0 = unrelated). Same idea as distance between two points on a map.
+- **Vector vs embedding:** a *vector* is any list of numbers (like a JS array of numbers); an
+  *embedding* is a vector made by a model to stand for meaning. In RAG talk the words are used
+  interchangeably.
+- **Closeness** = **cosine similarity**: compares the *direction* of two vectors (1 = same meaning,
+  ~0 = unrelated).
 - **Embedding model** = a neural network whose only job is text in -> vector out. It does NOT chat
-  or write text (that's an LLM like Claude). It learned "close = similar" from millions of pairs
-  that belong together (a docstring and its code, a question and its answer), pulled close during
-  training, with unrelated pairs pushed apart. A code-trained model has seen code, so it can place
-  "whitespace" near `.strip()`.
-- **How search uses it:**
-  1. index time, once: embed every chunk, store the vectors (pgvector column in Postgres);
-  2. search time: embed the query with the SAME model, return the chunks whose vectors are closest.
-  The same model must be used for both sides; a different model = different "map", so vectors
-  can't be compared. Changing the model means re-embedding everything.
-- **Keyword vs vector search:** keyword = shares the words (exact names like `RegistryError`);
-  vector = shares the meaning (no shared words needed, but fuzzier on exact names). Hybrid search
-  (step 4) uses both.
+  or write text (that's an LLM like Claude), and it never compares texts itself: it places each
+  text on the "meaning map" *alone*; similarity is measured afterwards by comparing vectors. It
+  learned "close = similar" from millions of pairs that belong together (a docstring and its code,
+  a question and its answer), pulled close during training, with unrelated pairs pushed apart.
+- **How search uses it:** at index time, once, embed every chunk and store the vectors; at search
+  time, embed the query with the SAME model and return the closest chunks. A different model =
+  a different "map", so vectors can't be compared; changing the model means re-embedding everything.
 - Runs **locally** (sentence-transformers + PyTorch on the CPU): no API cost, and the code never
   leaves the machine.
-- **"Closest vector" is not the same as "what the reviewer needs."** Vector search on the changed
-  code returns code that *looks alike* (other fields' `_deserialize`), but the code a change
-  *depends on* often looks nothing like it (`from_dict` vs `class_registry.register`). Names found
-  in the diff (calls, imports) find those callees/callers by keyword. So the final context is the
-  top few after merging keyword + vector results and reranking, not just the nearest vectors.
-- **From a changed line to the context to fetch** (signals besides vector closeness):
-  1. **The enclosing function:** the changed line's number falls inside a chunk's
-     `start_line..end_line`, so the whole changed function/method is the unit, not one line.
-  2. **Names used in the change** (calls, attributes, imports): keyword search finds where they are
-     defined -> **callees** (`self.parent`, `_bind_to_schema` -> List/Dict's `_bind_to_schema`).
-  3. **The changed function's own name:** chunks that mention it -> **callers** and **tests**.
-  4. **Same file:** its module outline and the class header (structure around the change).
-  5. **Meaning:** vector search on the changed code -> **similar code** (same pattern elsewhere).
-  Then merge and rerank. Search is a cheap *approximation* of a call graph; exact "who calls X"
-  tools (`find_usages`) come in M4, where the agent can also decide to look further itself.
-- **Reranking is NOT vector closeness.** It uses a **cross-encoder**: a model that reads the query
-  and ONE candidate chunk *together* in a single pass and outputs a relevance score ("how well does
-  this chunk answer this query?"), learned from pairs labelled relevant / not relevant.
-  - Embedding model = **bi-encoder**: query and chunk are turned into vectors *separately*, then
-    compared. Fast, because chunk vectors are computed once at index time, but the two never
-    "see" each other, so detail is lost.
-  - Cross-encoder: sees both at once (can notice "this chunk calls the function in the query"),
-    so it's more accurate, but slow: nothing can be precomputed, one model run per (query, chunk)
-    pair. So it only reranks the top ~20-50 candidates from the fast searches.
-  - Like hiring: the fast searches shortlist CVs by keywords and overall fit; the reranker is the
-    interview, done only for the shortlist.
+- **Models that need `trust_remote_code=True`** ship their own Python code in the model repo, and
+  the library runs it on load. Two risks: it runs someone else's code on your machine, and it can
+  break when the libraries move on. Seen for real: `jina-embeddings-v2-base-code`'s code imports a
+  helper that `transformers` 5 removed, so it no longer loads. Prefer models the library supports
+  natively (we use GTE-ModernBERT), and pin the exact model version (`revision=<commit sha>`).
 
 ### Vector search in Postgres (step 3, `app/index/embed.py`, `app/retrieve/vector.py`)
 
 - **pgvector** adds a `vector(768)` column type to Postgres, so vectors live next to the chunk
   rows (no separate vector database). `CREATE EXTENSION vector` turns it on once per database.
+- **What is stored vs not:** each chunk row holds its text, its word list (`tsv`) AND its embedding.
+  The *query's* embedding is never stored: it's made at search time, compared with the stored
+  ones inside the SQL query, then thrown away.
+- **What gets embedded:** `path + qualname + code`, so the file and function name add meaning.
 - **`embedding <=> query_vector`** = cosine *distance* (0 = same direction/meaning, up to 2 =
   opposite). `ORDER BY embedding <=> v LIMIT k` = the k nearest chunks. We show
   `1 - distance` = cosine *similarity* (higher = better), like keyword search's score.
-- **HNSW index** (`USING hnsw (embedding vector_cosine_ops)`): a graph of "neighbour" links that
-  finds near vectors without comparing the query with every row. It is *approximate*: very fast,
-  may rarely miss the exact nearest one. (Our 1179 rows would be fast even without it; it matters
-  at 100k+ rows.)
 - **Normalized vectors** (length 1): cosine similarity is then just the dot product.
-- **What gets embedded:** `path + qualname + code`, so the file and function name add meaning.
+- **HNSW index** (`USING hnsw (embedding vector_cosine_ops)`): a graph of "neighbour" links that
+  finds near vectors without comparing the query with every row. *Approximate*: very fast, may
+  rarely miss the exact nearest one. (1179 rows would be fast anyway; it matters at 100k+ rows.)
 - **Cost of local embeddings:** marshmallow (1179 chunks) took ~12 minutes on a laptop CPU, once.
-  Each search embeds only the query (well under a second). Re-indexing a big repo on every change
-  would be slow, so later only changed chunks should be re-embedded.
-- **First results** (vector search alone):
+  Each search embeds only the query (well under a second). Later, only changed chunks should be
+  re-embedded instead of the whole repo.
+- **First results:**
+  - Toy check, similarity to "strip whitespace from a string": a `text.strip()` function 0.68,
+    `String._deserialize` 0.48, `psycopg.connect` 0.34.
   - "decode bytes that are not valid utf-8" -> `ensure_text_type` (1st) and `String._deserialize`
     (2nd): exactly the pair pr_21's bug connects, found by meaning.
   - "a schema registered twice under the same name from the same module" -> registry *tests* fill
-    the top 5; `class_registry.register` itself isn't there yet. Tests describe behaviour in plain
+    the top 5; `class_registry.register` itself isn't there. Tests describe behaviour in plain
     words, so they sit close to plain-English queries.
-- **Models that need `trust_remote_code=True`** ship their own Python code in the model repo, and
-  the library runs it on load. Two risks: it runs someone else's code on your machine, and it can
-  break when the libraries move on. Seen for real: `jina-embeddings-v2-base-code`'s code imports a
-  helper that `transformers` 5 removed, so it no longer loads. Prefer models the library supports
-  natively (no custom code), and pin the exact model version (`revision=<commit sha>`).
-- Quick sanity check of an embedding model (toy test, cosine similarity to the query
-  "strip whitespace from a string"): `text.strip()` function 0.68, `String._deserialize` 0.48,
-  `psycopg.connect` 0.34. Related code scores higher, unrelated lower, with no shared words needed.
-- **What is stored vs not:** each chunk row holds its text AND its embedding (one row, two forms
-  of the same chunk). The *query's* embedding is never stored: it's made at search time, compared
-  with the stored ones inside the SQL query, then thrown away.
-- **Which part uses which model** (three different things):
-  | Part | Model? | When |
-  |---|---|---|
-  | Keyword search | none: Postgres word matching (`tsvector`) | every search |
-  | Vector search | **embedding model** (GTE, bi-encoder): reads ONE text, outputs its vector | every chunk once at index time + each query at search time |
-  | Reranking (step 4) | **reranker** (cross-encoder, a separate model): reads query + chunk TOGETHER, outputs a score | only the shortlist, at search time |
-  The embedding model never compares texts itself: it places each text on the "meaning map" alone;
-  similarity is measured afterwards, by comparing vectors (`<=>`).
-- **Why keep keyword search** (measured on exact names, top 5 each):
+
+### Keyword vs vector: why we need both
+
+- **Keyword** = shares the *words*: exact names, and where a name is *used* (callers). No model,
+  instant. **Vector** = shares the *meaning*: plain-English queries, related code with different
+  names. Fuzzy on exact names, because an embedding squeezes a whole chunk into one "overall
+  meaning" and one call inside a long function barely changes it.
+- Measured on exact names (top 5 each):
   - `set_value`: keyword found `Schema._deserialize`, the real **caller** that pr_04 breaks;
     vector found the definition and its test, plus unrelated code that "feels" similar
-    (`Uppercased`, `Constant._serialize`). Keyword finds where a name is *used*.
+    (`Uppercased`, `Constant._serialize`).
   - `_bind_to_schema`: keyword found `List._bind_to_schema` (pr_22's key), vector found
     `Mapping._bind_to_schema` and bind-related code. Overlapping but different.
-  - So: keyword = exact names, callers/usages, no model needed; vector = meaning, plain-English
-    queries. Each finds things the other misses, which is why step 4 merges them (hybrid).
-- **Why a reranker is more accurate with a similar-sized model:** it does NOT make a vector per text.
-  The embedding model squeezes each text *alone* into 768 numbers (a bottleneck: details are lost),
-  then compares with one cheap dot product. The reranker feeds both texts into the model *as one
-  input*, so inside the model every word of the query can be compared with every word of the
-  chunk (attention), and only at the end does it output one score. Same kind of network, but the
-  comparison happens inside the model on full detail, not afterwards on compressed summaries.
-  Price: nothing can be precomputed, one full model run per (query, chunk) pair.
-- **What makes a reranker's score high or low:** there is no hand-written rule; it's *learned*.
-  Training shows it millions of (query, passage) pairs labelled relevant or not, including
-  **hard negatives**: passages that share words with the query but don't answer it. It learns to
-  score high when the passage contains what the query is about (answers it, defines the names it
-  uses, describes the same behaviour) and low when it's unrelated or only shares surface words.
-  It can't explain a score; whether it judges *code* relevance well is checked by measuring
-  (retrieval eval, step 5), since most training pairs are text search, not code.
+- Each finds things the other misses, so step 4 merges them (**hybrid**); step 5 measures whether
+  keyword really adds anything.
+
+### Picking context for a review
+
+- **"Closest vector" is not "what the reviewer needs."** Code a change *depends on* often looks
+  nothing like it (`from_dict` vs `class_registry.register`): connected by a call, not by meaning.
+- **Signals, from a changed line to the context to fetch:**
+  1. **The enclosing function:** the changed line falls inside a chunk's `start_line..end_line`,
+     so the whole changed function/method is the unit, not one line.
+  2. **Names used in the change** (calls, attributes, imports) -> keyword -> **callees**
+     (`self.parent`, `_bind_to_schema` -> List/Dict's `_bind_to_schema`).
+  3. **The changed function's own name** -> keyword -> **callers** and **tests**.
+  4. **Same file:** its module outline and the class header.
+  5. **Meaning:** the changed code -> vector -> **similar code** (same pattern elsewhere).
+  Then merge, rerank, keep the top few. Name matching can't tell *how* a name is used (a call vs
+  an unrelated variable), so this is a cheap *approximation* of a call graph; exact "who calls X"
+  tools (`find_usages`) come in M4.
+
+### Reranking (step 4)
+
+- **Not vector closeness.** A **cross-encoder** reads the query and ONE candidate chunk *together*
+  as one input and outputs a relevance score.
+  - Embedding model (**bi-encoder**): each text squeezed *alone* into 768 numbers (a bottleneck:
+    details are lost), then compared with one cheap dot product. Fast, since chunk vectors are
+    precomputed.
+  - Reranker: inside the model every word of the query can be compared with every word of the chunk
+    (attention), so it can notice "this chunk defines the function the query calls". Same kind of
+    network (a transformer), similar size; the difference is *where* the comparison happens: on
+    full detail inside the model, not afterwards on compressed summaries.
+  - Price: nothing can be precomputed, one full model run per (query, chunk) pair. So it only
+    reorders the ~20-50 candidates from the fast searches. Like hiring: the searches shortlist CVs,
+    the reranker is the interview, done only for the shortlist.
+- **What makes the score high or low:** no hand-written rule; it's *learned* from millions of
+  (query, passage) pairs labelled relevant or not, including **hard negatives** (passages that share
+  words with the query but don't answer it). High when the chunk is about what the query is about
+  (does it, defines its names, answers it); low when unrelated or only sharing surface words.
+- It can't explain a score, and most training pairs are text search, not code, so whether it helps
+  is checked by measuring (step 5: hybrid vs hybrid + reranker).
 
 ## Where the ground truth lives (eval data)
 
@@ -536,8 +525,8 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   - `pr_NN.diff` = what the reviewer sees.
   - `pr_NN.json` = title, description, `clean`, and **`bugs`**: file, line, category, description,
     `needs_other_files` per planted bug (+ `related_files`). This is the answer key.
-  - `proofs/test_pr_NN.py` + `proofs/pr_NN_fix.diff` = evidence each label is a real bug (test fails
-    on the PR, passes with the fix).
+  - `proofs/test_pr_NN.py` + `proofs/pr_NN_fix.diff` = **proof rule**: the test FAILS on the PR
+    branch and PASSES with the fix applied, so each label is a real bug, not just our opinion.
   - `CATALOG.md` = human overview of all PRs.
 - **Kept away from the agents in code, not by trust:** the loader returns only diff + title +
   description; `bugs`, proofs and fixes are read only by the eval script and the judge.

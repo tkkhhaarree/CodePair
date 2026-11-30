@@ -46,11 +46,12 @@ proofs/ (test + fix: proof)  |     reviewer/review.py  review_diff()  <------- r
                                                                     metrics.py -> docs/eval/ report
 
 RAG (M3, being built)
-marshmallow repo -> index/chunk.py (+ languages.py)  -> index/store.py (Postgres, via db.py)
-                    split into functions/classes        save chunks + full-text index
-                                                            |
-                              retrieve/keyword.py  <--------+   (step 3: embed.py + vector search)
-                              search the chunks
+marshmallow repo -> index/chunk.py (+ languages.py) -> index/embed.py -> index/store.py (Postgres, via db.py)
+                    split into functions/classes       one vector       chunks + full-text index
+                                                       per chunk        + embedding column
+                                                                             |
+                              retrieve/keyword.py (words)  <-----------------+
+                              retrieve/vector.py  (meaning) <----------------+
 ```
 
 - **Target codebase:** marshmallow 4.4.0 (MIT, ~5k lines of source, 1192 tests, no runtime
@@ -169,9 +170,11 @@ git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunk
 | `app/index/chunk.py` | repo folder -> list of `CodeChunk` (`chunk_repo`, `chunk_file`). CLI: `python -m app.index.chunk <repo> [name]` |
 | `app/index/words.py` | `searchable(text)`: adds the word parts of CamelCase names (`RegistryError` -> registry error) so full-text search finds them |
 | `app/db.py` | `connect()` to Postgres from `DATABASE_URL`; rows as dicts |
-| `app/index/store.py` | `chunks` table (one row per chunk, `repo` column, generated `tsvector` + GIN index); `save_chunks` replaces a repo's rows in one transaction |
-| `app/index/build.py` | `python -m app.index.build <repo>`: chunk + save (marshmallow: 1.4 s) |
+| `app/index/store.py` | `chunks` table (one row per chunk, `repo` column, generated `tsvector` + GIN index, `embedding vector(768)` + HNSW index); `save_chunks` replaces a repo's rows in one transaction |
+| `app/index/embed.py` | local embedding model (`EMBEDDING_MODEL` in `.env`, CPU, loaded once): `embed_texts(texts)` -> one 768-number normalized vector per text; `embed_query(text)` |
+| `app/index/build.py` | `python -m app.index.build <repo>`: chunk + embed + save (marshmallow: ~12 min on CPU, almost all of it embedding) |
 | `app/retrieve/keyword.py` | `keyword_search(conn, repo, query, k)` -> top-k `SearchHit` by `ts_rank`; query words joined with OR. CLI: `python -m app.retrieve "query"` |
+| `app/retrieve/vector.py` | `vector_search(conn, repo, query, k)` -> top-k `SearchHit` by cosine similarity (`1 - (embedding <=> query)`), via the HNSW index. CLI: `python -m app.retrieve "query" --mode vector` |
 
 marshmallow: 1179 chunks from 37 files (692 methods, 269 functions, 181 classes, 37 modules),
 median 9 lines.
@@ -260,6 +263,20 @@ folders: works with any layout and skips `.venv`, build output and git-ignored f
 search is built for English, so CamelCase names get their word parts added before indexing, and
 the query goes through the same splitter. OR (any word) instead of AND, since long queries would
 otherwise match nothing; `ts_rank` puts chunks with more matching words first.
+
+**19. Embedding model: `gte-modernbert-base`, local.** (M3) Runs on the CPU with
+sentence-transformers: no API cost, and the code never leaves the machine. Apache 2.0, no custom
+model code, 768 numbers per vector, reads up to 8192 tokens (we cap at 2048 to bound CPU time),
+pinned to one revision. The first pick, `jina-embeddings-v2-base-code`, broke on current
+`transformers` (its custom code imports a removed function), and newer Jina models are
+non-commercial. Trade-off: indexing is slow on CPU (~12 min for marshmallow, once per repo);
+queries take milliseconds.
+
+**20. Vectors live in the same Postgres table.** (M3) pgvector adds an `embedding` column next
+to the text and `tsvector`, instead of a separate vector database. One store, one transaction on
+re-index, and hybrid search (step 4) can join keyword and vector results in plain SQL. HNSW makes
+nearest-neighbour lookups fast but approximate. Trade-off: a dedicated vector DB scales further,
+which a few thousand chunks per repo doesn't need.
 
 ## Failure modes and how they are handled
 

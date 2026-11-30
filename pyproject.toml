@@ -10,6 +10,8 @@ dependencies = [
     "tree-sitter",          # parser engine: code -> syntax tree (M3 chunking)
     "tree-sitter-python",   # its Python grammar; one package per language
     "psycopg[binary]",      # Postgres driver (= the `pg` package in Node)
+    "pgvector",             # vector column type support for psycopg
+    "sentence-transformers", # runs local embedding/reranker models (brings PyTorch)
 ]
 
 [project.optional-dependencies]

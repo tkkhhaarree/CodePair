@@ -4,6 +4,7 @@ import os
 
 import psycopg
 from dotenv import load_dotenv
+from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
 
 
@@ -14,4 +15,9 @@ def connect() -> psycopg.Connection:
     connection:   with connect() as conn: ...
     """
     load_dotenv()
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+    conn = psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+    # pgvector: turn the extension on (once per database), then teach psycopg the vector type,
+    # so numpy arrays go in as vectors.
+    conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    register_vector(conn)
+    return conn

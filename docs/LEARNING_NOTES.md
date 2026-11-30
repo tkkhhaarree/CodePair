@@ -489,3 +489,59 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - Quick sanity check of an embedding model (toy test, cosine similarity to the query
   "strip whitespace from a string"): `text.strip()` function 0.68, `String._deserialize` 0.48,
   `psycopg.connect` 0.34. Related code scores higher, unrelated lower, with no shared words needed.
+
+### Vector search in Postgres (step 3, `app/index/embed.py`, `app/retrieve/vector.py`)
+
+- **pgvector** adds a `vector(768)` column type to Postgres, so vectors live next to the chunk
+  rows (no separate vector database). `CREATE EXTENSION vector` turns it on once per database.
+- **`embedding <=> query_vector`** = cosine *distance* (0 = same direction/meaning, up to 2 =
+  opposite). `ORDER BY embedding <=> v LIMIT k` = the k nearest chunks. We show
+  `1 - distance` = cosine *similarity* (higher = better), like keyword search's score.
+- **HNSW index** (`USING hnsw (embedding vector_cosine_ops)`): a graph of "neighbour" links that
+  finds near vectors without comparing the query with every row. It is *approximate*: very fast,
+  may rarely miss the exact nearest one. (Our 1179 rows would be fast even without it; it matters
+  at 100k+ rows.)
+- **Normalized vectors** (length 1): cosine similarity is then just the dot product.
+- **What gets embedded:** `path + qualname + code`, so the file and function name add meaning.
+- **Cost of local embeddings:** marshmallow (1179 chunks) took ~12 minutes on a laptop CPU, once.
+  Each search embeds only the query (well under a second). Re-indexing a big repo on every change
+  would be slow, so later only changed chunks should be re-embedded.
+- **First results** (vector search alone):
+  - "decode bytes that are not valid utf-8" -> `ensure_text_type` (1st) and `String._deserialize`
+    (2nd): exactly the pair pr_21's bug connects, found by meaning.
+  - "a schema registered twice under the same name from the same module" -> registry *tests* fill
+    the top 5; `class_registry.register` itself isn't there yet. Tests describe behaviour in plain
+    words, so they sit close to plain-English queries.
+- **What is stored vs not:** each chunk row holds its text AND its embedding (one row, two forms
+  of the same chunk). The *query's* embedding is never stored: it's made at search time, compared
+  with the stored ones inside the SQL query, then thrown away.
+- **Which part uses which model** (three different things):
+  | Part | Model? | When |
+  |---|---|---|
+  | Keyword search | none: Postgres word matching (`tsvector`) | every search |
+  | Vector search | **embedding model** (GTE, bi-encoder): reads ONE text, outputs its vector | every chunk once at index time + each query at search time |
+  | Reranking (step 4) | **reranker** (cross-encoder, a separate model): reads query + chunk TOGETHER, outputs a score | only the shortlist, at search time |
+  The embedding model never compares texts itself: it places each text on the "meaning map" alone;
+  similarity is measured afterwards, by comparing vectors (`<=>`).
+- **Why keep keyword search** (measured on exact names, top 5 each):
+  - `set_value`: keyword found `Schema._deserialize`, the real **caller** that pr_04 breaks;
+    vector found the definition and its test, plus unrelated code that "feels" similar
+    (`Uppercased`, `Constant._serialize`). Keyword finds where a name is *used*.
+  - `_bind_to_schema`: keyword found `List._bind_to_schema` (pr_22's key), vector found
+    `Mapping._bind_to_schema` and bind-related code. Overlapping but different.
+  - So: keyword = exact names, callers/usages, no model needed; vector = meaning, plain-English
+    queries. Each finds things the other misses, which is why step 4 merges them (hybrid).
+- **Why a reranker is more accurate with a similar-sized model:** it does NOT make a vector per text.
+  The embedding model squeezes each text *alone* into 768 numbers (a bottleneck: details are lost),
+  then compares with one cheap dot product. The reranker feeds both texts into the model *as one
+  input*, so inside the model every word of the query can be compared with every word of the
+  chunk (attention), and only at the end does it output one score. Same kind of network, but the
+  comparison happens inside the model on full detail, not afterwards on compressed summaries.
+  Price: nothing can be precomputed, one full model run per (query, chunk) pair.
+- **What makes a reranker's score high or low:** there is no hand-written rule; it's *learned*.
+  Training shows it millions of (query, passage) pairs labelled relevant or not, including
+  **hard negatives**: passages that share words with the query but don't answer it. It learns to
+  score high when the passage contains what the query is about (answers it, defines the names it
+  uses, describes the same behaviour) and low when it's unrelated or only shares surface words.
+  It can't explain a score; whether it judges *code* relevance well is checked by measuring
+  (retrieval eval, step 5), since most training pairs are text search, not code.

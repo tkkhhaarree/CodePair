@@ -31,7 +31,7 @@ CodePair (this repo)                       marshmallow demo repo (D:\marshmallow
 ```
 TEST DATA (evals/prs/)              REVIEWER (app/)                        EVAL (evals/)
 pr_NN.diff ----------------------> reviewer/load.py  (diff+title+desc only)
-pr_NN.json (title, desc,  --+         |
+pr_NN.json (title, desc,  --+          |
             bugs = answer key)|        v
 proofs/ (test + fix: proof)  |     reviewer/review.py  review_diff()  <------- run_review_eval.py
                              |       |- diff.py      parse diff, number lines     |  for each PR
@@ -143,6 +143,14 @@ repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed c
 - Example (pr_23): the diff adds `register=True` to `from_dict` -> query about from_dict /
   registering schemas -> retrieves `class_registry.register` -> the reviewer sees the
   "same name, same module is skipped" rule it was missing.
+- Planned per-review flow (details settled in steps 4-6):
+  1. diff -> changed lines -> the chunks (functions) they fall in (line ranges);
+  2. queries: names used/defined in the change -> keyword search; the changed code -> vector search
+     (both run, not one after the other);
+  3. merge both result lists (hybrid), drop the changed functions themselves (already in the diff);
+  4. rerank the ~20-50 candidates with the cross-encoder, keep the top ~5 within a size budget;
+  5. prompt = title + description + ruff findings + numbered diff + `<related_code>` blocks (each
+     with path and line numbers, marked as untrusted data, "for context only: comment on the diff").
 - The same search is reused later: as the `search_code` tool for the reviewer agent (M4) and the
   developer agent (M5), and in the MCP server (M10). Step 5 measures it on its own (recall@5).
 

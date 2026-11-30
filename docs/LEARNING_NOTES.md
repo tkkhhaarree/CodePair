@@ -465,23 +465,6 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   - Like hiring: the fast searches shortlist CVs by keywords and overall fit; the reranker is the
     interview, done only for the shortlist.
 
-## Where the ground truth lives (eval data)
-
-- **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,
-  in `evals/prs/` (versioned with the code, so every report can be traced to the exact labels used):
-  - `pr_NN.diff` = what the reviewer sees.
-  - `pr_NN.json` = title, description, `clean`, and **`bugs`**: file, line, category, description,
-    `needs_other_files` per planted bug (+ `related_files`). This is the answer key.
-  - `proofs/test_pr_NN.py` + `proofs/pr_NN_fix.diff` = evidence each label is a real bug (test fails
-    on the PR, passes with the fix).
-  - `CATALOG.md` = human overview of all PRs.
-- **Kept away from the agents in code, not by trust:** the loader returns only diff + title +
-  description; `bugs`, proofs and fixes are read only by the eval script and the judge.
-- Developer tasks (M5) will follow the same idea: visible tests the agents may run, **hidden tests**
-  only the eval runs.
-- Labels can be wrong too (the pr_23 test-data mistake), so they are fixed in git and the affected
-  PR re-run, with a note in the report.
-
 ### Vector search in Postgres (step 3, `app/index/embed.py`, `app/retrieve/vector.py`)
 
 - **pgvector** adds a `vector(768)` column type to Postgres, so vectors live next to the chunk
@@ -545,3 +528,20 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   uses, describes the same behaviour) and low when it's unrelated or only shares surface words.
   It can't explain a score; whether it judges *code* relevance well is checked by measuring
   (retrieval eval, step 5), since most training pairs are text search, not code.
+
+## Where the ground truth lives (eval data)
+
+- **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,
+  in `evals/prs/` (versioned with the code, so every report can be traced to the exact labels used):
+  - `pr_NN.diff` = what the reviewer sees.
+  - `pr_NN.json` = title, description, `clean`, and **`bugs`**: file, line, category, description,
+    `needs_other_files` per planted bug (+ `related_files`). This is the answer key.
+  - `proofs/test_pr_NN.py` + `proofs/pr_NN_fix.diff` = evidence each label is a real bug (test fails
+    on the PR, passes with the fix).
+  - `CATALOG.md` = human overview of all PRs.
+- **Kept away from the agents in code, not by trust:** the loader returns only diff + title +
+  description; `bugs`, proofs and fixes are read only by the eval script and the judge.
+- Developer tasks (M5) will follow the same idea: visible tests the agents may run, **hidden tests**
+  only the eval runs.
+- Labels can be wrong too (the pr_23 test-data mistake), so they are fixed in git and the affected
+  PR re-run, with a note in the report.

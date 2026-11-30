@@ -420,6 +420,7 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   Toy example with 2 numbers instead of 768:
   `"remove spaces at the ends"` -> `[0.81, 0.12]`, `text.strip()` -> `[0.79, 0.15]` (close),
   `"connect to the database"` -> `[0.05, 0.93]` (far away).
+- **Vector vs embedding:** a *vector* is just a list of numbers (like a JS array of numbers); an *embedding* is a vector made by a model to stand for meaning. Every embedding is a vector, not every vector is an embedding. In RAG talk the two words are used interchangeably.
 - **Closeness** is measured with **cosine similarity**: compares the *direction* of two vectors
   (1 = same meaning, ~0 = unrelated). Same idea as distance between two points on a map.
 - **Embedding model** = a neural network whose only job is text in -> vector out. It does NOT chat

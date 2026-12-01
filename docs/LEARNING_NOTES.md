@@ -485,9 +485,15 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 
 - **"Closest vector" is not "what the reviewer needs."** Code a change *depends on* often looks
   nothing like it (`from_dict` vs `class_registry.register`): connected by a call, not by meaning.
+- **A query = a search string for what we want to FIND** (not a description of the change).
+  In a review it is built from the code by plain rules, never typed by a person. **The queries
+  don't need to know there is a bug**: they just fetch the code connected to the change (like
+  "go to definition" for a human reviewer); the LLM then spots the bug with that code in view.
 - **Signals, from a changed line to the context to fetch:**
   1. **The enclosing function:** the changed line falls inside a chunk's `start_line..end_line`,
-     so the whole changed function/method is the unit, not one line.
+     so the whole changed function/method is the unit, not one line. The index holds the code
+     *before* the PR, so match with the hunk's **old-side** line numbers (added lines shift the
+     new side); a brand-new function isn't in the index, so take its name from the `+` lines.
   2. **Names used in the change** (calls, attributes, imports) -> keyword -> **callees**
      (`self.parent`, `_bind_to_schema` -> List/Dict's `_bind_to_schema`).
   3. **The changed function's own name** -> keyword -> **callers** and **tests**.
@@ -496,6 +502,24 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   Then merge, rerank, keep the top few. Name matching can't tell *how* a name is used (a call vs
   an unrelated variable), so this is a cheap *approximation* of a call graph; exact "who calls X"
   tools (`find_usages`) come in M4.
+- **Worked example** (made up): the diff changes `rate = get_rate(code)` to
+  `rate = get_rate(code.upper())` inside `apply_discount`, at old line 2 of `cart.py`.
+  1. `SELECT id FROM chunks WHERE path = 'cart.py' AND start_line <= 2 AND end_line >= 2`
+     -> `cart.py::apply_discount` (the changed chunk).
+  2. Names on the changed lines: `rate`, `get_rate`, `code`, `upper` -> drop noise -> `get_rate`.
+  3. Queries: `"get_rate"` (keyword: its definition), `"apply_discount"` (keyword: callers,
+     tests), the changed code as-is (vector: similar code).
+  4. Run each through `search()`, pool the results, drop `apply_discount` itself (already in the
+     diff), keep the best ~5 -> `get_rate` shows `RATES = {"save10": 0.1}`.
+  5. Only now the LLM: lowercase keys + `.upper()` = every lookup misses, discount silently 0.
+  Steps 1-4 are plain code; the bug is invisible from the diff alone.
+- **Noise names** (step 6, not built yet): built-ins (`upper`, `len`), local variables (`rate`,
+  `code`), and - simplest and language-agnostic - **any name the repo doesn't define** (not a
+  `qualname` in the `chunks` table: nothing to fetch). Noise only goes into *name* queries; the
+  vector query takes the changed code whole (the model reads meaning, words like `upper` included).
+  Some noise slips through (a local variable named like a repo function); that only adds junk
+  candidates that the top-5 cut / reranker mostly drops. Dropping a NEEDED name is worse (the bug
+  becomes uncatchable), so when unsure, keep the name.
 
 ### Merging two result lists: reciprocal rank fusion (step 4)
 
@@ -560,6 +584,11 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   - `CATALOG.md` = human overview of all PRs.
 - **Kept away from the agents in code, not by trust:** the loader returns only diff + title +
   description; `bugs`, proofs and fixes are read only by the eval script and the judge.
+- The judge uses only each bug's `file`, `line` and `description`. `related_files` /
+  `needs_other_files` (written in M0 for later) are unused so far. They're too thin to test
+  retrieval on their own: only 6 PRs have them, they name files not chunks, and a diff is not yet
+  a query (step 6 builds that). So step 5 uses a separate hand-labelled query set; the 6 PRs get
+  chunk labels in step 6, and recall can then be split by `needs_other_files`.
 - Developer tasks (M5) will follow the same idea: visible tests the agents may run, **hidden tests**
   only the eval runs.
 - Labels can be wrong too (the pr_23 test-data mistake), so they are fixed in git and the affected

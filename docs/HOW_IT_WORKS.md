@@ -174,6 +174,9 @@ git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunk
 | `app/index/embed.py` | local embedding model (`EMBEDDING_MODEL` in `.env`, CPU, loaded once): `embed_texts(texts)` -> one 768-number normalized vector per text; `embed_query(text)` |
 | `app/index/build.py` | `python -m app.index.build <repo>`: chunk + embed + save (marshmallow: ~12 min on CPU, almost all of it embedding) |
 | `app/retrieve/keyword.py` | `keyword_search(conn, repo, query, k)` -> top-k `SearchHit` by `ts_rank`; query words joined with OR. CLI: `python -m app.retrieve "query"` |
+| `app/retrieve/hybrid.py` | `rrf_merge(lists)` -> one list, each chunk once, scored by reciprocal rank fusion |
+| `app/retrieve/rerank.py` | `rerank(query, hits, k)`: cross-encoder (`RERANKER_MODEL` in `.env`) rescores every candidate, keeps top k |
+| `app/retrieve/search.py` | `search(conn, repo, query, k, mode)`, modes `keyword` / `vector` / `hybrid` / `rerank` (default). CLI: `python -m app.retrieve "query" --mode hybrid` |
 | `app/retrieve/vector.py` | `vector_search(conn, repo, query, k)` -> top-k `SearchHit` by cosine similarity (`1 - (embedding <=> query)`), via the HNSW index. CLI: `python -m app.retrieve "query" --mode vector` |
 
 marshmallow: 1179 chunks from 37 files (692 methods, 269 functions, 181 classes, 37 modules),
@@ -277,6 +280,16 @@ to the text and `tsvector`, instead of a separate vector database. One store, on
 re-index, and hybrid search (step 4) can join keyword and vector results in plain SQL. HNSW makes
 nearest-neighbour lookups fast but approximate. Trade-off: a dedicated vector DB scales further,
 which a few thousand chunks per repo doesn't need.
+
+**21. Retrieval = hybrid (RRF) + a small reranker that rescores every candidate.** (M3)
+Keyword and vector search each return 20; reciprocal rank fusion merges them by position (their
+scores are on different scales). The reranker then rescores all ~30-40 merged candidates, so the
+merge order doesn't affect its result; RRF order is used for "hybrid without reranker". Default
+reranker: `ms-marco-MiniLM-L6-v2` (22M, web-trained, ~2-4 s per query on CPU) over
+`gte-reranker-modernbert-base` (149M, code-aware, ~25-35 s per query): in a first check GTE was
+slightly more accurate (14/14 vs 13/14 on an easy test), but too slow for live reviews. Planned
+for M8: "quick review" (MiniLM) vs "deep review" (GTE) choice in the playground. Step 5 measures
+whether either reranker beats plain hybrid at all.
 
 ## Failure modes and how they are handled
 

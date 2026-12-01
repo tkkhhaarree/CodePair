@@ -497,6 +497,18 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   an unrelated variable), so this is a cheap *approximation* of a call graph; exact "who calls X"
   tools (`find_usages`) come in M4.
 
+### Merging two result lists: reciprocal rank fusion (step 4)
+
+- Keyword scores (`ts_rank`, ~0.06) and vector scores (cosine, ~0.7) are on different scales, so
+  they can't be added. **RRF ignores the scores and uses only positions**: each chunk gets
+  `1 / (60 + rank)` from every list it appears in (rank 1 = top), summed; sort by the total.
+- Example: A is #1 in keyword only -> 1/61 = 0.0164. B is #3 in keyword and #2 in vector ->
+  1/63 + 1/62 = 0.0320. B wins: **being found by both searches beats being top in one.**
+- **60** is a damping constant (from the original paper, and the usual default): it keeps #1 from
+  dominating (1/61 vs 1/62 is a small gap), so agreement between lists matters more than position.
+- Trade-off: no weights to tune and no score scaling, but it forgets *how much* better #1 was
+  than #2.
+
 ### Reranking (step 4)
 
 - **Not vector closeness.** A **cross-encoder** reads the query and ONE candidate chunk *together*
@@ -517,6 +529,24 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   (does it, defines its names, answers it); low when unrelated or only sharing surface words.
 - It can't explain a score, and most training pairs are text search, not code, so whether it helps
   is checked by measuring (step 5: hybrid vs hybrid + reranker).
+- **Easy vs hard test (measured, marshmallow, 2026-12-01).** "Right chunk + 19 random chunks":
+  MiniLM-L6 (web-trained, 22M) put it #1 in 13/14, GTE reranker (code-aware, 149M) 14/14. On the
+  real search shortlist (~35 candidates that all look related = hard negatives), both mostly
+  matched plain hybrid and only rescued one query (`Pluck` #14 -> #2/#5). GTE was ~9x slower on CPU
+  (16 s vs 1.9 s per 20 candidates). Lesson: a toy test only shows a model *works*; whether it's
+  *worth it* needs the real candidates, as step 5 measures.
+- **What real code tools do (from their public posts, not verified inside):** there is no
+  single recipe. Some lean on plain search (grep / keyword), some on embeddings, many add a
+  **code graph** (who calls what, from parsing), and agent tools (Claude Code) search step by step
+  with grep and file reads instead of a pre-built index. Rerankers are standard in general RAG
+  (Cohere, Voyage); for code, structure (exact callers, imports, tests) usually matters more
+  than a better relevance score. For us: hybrid is the base, the reranker is optional (step 5
+  decides), and exact tools like `find_usages` come in M4.
+- **If the reranker rescores every candidate, the merge order doesn't change its result**: the
+  reranker throws the first-stage scores away. Merging two lists into one ranked list (e.g.
+  reciprocal rank fusion) still matters when (1) the shortlist is cut before reranking, to save CPU
+  time, or (2) there is no reranker: "hybrid alone" is its own mode in the step 5 comparison, and a
+  fallback if the reranker is too slow.
 
 ## Where the ground truth lives (eval data)
 

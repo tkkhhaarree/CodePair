@@ -572,6 +572,21 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   time, or (2) there is no reranker: "hybrid alone" is its own mode in the step 5 comparison, and a
   fallback if the reranker is too slow.
 
+### Retrieval eval: what the numbers taught (step 5)
+
+- **Recall@5** = share of queries with a right chunk in the top 5. **Mean rank of hits** adds
+  *how high* (1.5 = usually first): two modes with equal recall can differ there.
+- **Split by query type**, or the average hides the story: keyword was 9/10 on names but 5/10 on
+  English; the reranker only helped English. Test the kinds of queries the system will really send.
+- **Vector search did well even on names and code** (90%): the embedding model has read a lot of
+  code. Keyword missed whenever the words differ (`is_collection` in a code line still lost to
+  longer chunks that repeat the words).
+- **Hybrid > either alone** (90% vs 67% / 87%): each covers the other's misses (n01 `register`:
+  vector missed, keyword found; e02 "decode bytes...": keyword missed, vector found).
+- **Small test sets:** 1 query = 3.3 points at n = 30, so 27 vs 28 is noise; only big gaps count.
+- **Reading the misses beats staring at the total:** some "misses" are vague queries or narrow
+  labels (`super()._bind_to_schema` could mean any parent class), not search failures.
+
 ## Where the ground truth lives (eval data)
 
 - **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,

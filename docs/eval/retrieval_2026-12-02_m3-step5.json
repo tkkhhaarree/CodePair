@@ -1,0 +1,1915 @@
+{
+  "label": "m3-step5",
+  "summary": {
+    "keyword": {
+      "by_type": {
+        "name": {
+          "hits": 9,
+          "total": 10,
+          "recall": 0.9
+        },
+        "code": {
+          "hits": 6,
+          "total": 10,
+          "recall": 0.6
+        },
+        "english": {
+          "hits": 5,
+          "total": 10,
+          "recall": 0.5
+        },
+        "all": {
+          "hits": 20,
+          "total": 30,
+          "recall": 0.6666666666666666
+        }
+      },
+      "mean_rank_of_hits": 2.6,
+      "seconds_mean": 0.01429575999888281,
+      "seconds_p95": 0.07219320023432374
+    },
+    "vector": {
+      "by_type": {
+        "name": {
+          "hits": 9,
+          "total": 10,
+          "recall": 0.9
+        },
+        "code": {
+          "hits": 9,
+          "total": 10,
+          "recall": 0.9
+        },
+        "english": {
+          "hits": 8,
+          "total": 10,
+          "recall": 0.8
+        },
+        "all": {
+          "hits": 26,
+          "total": 30,
+          "recall": 0.8666666666666667
+        }
+      },
+      "mean_rank_of_hits": 1.8076923076923077,
+      "seconds_mean": 0.16836914005689324,
+      "seconds_p95": 0.26005190005525947
+    },
+    "hybrid": {
+      "by_type": {
+        "name": {
+          "hits": 10,
+          "total": 10,
+          "recall": 1.0
+        },
+        "code": {
+          "hits": 10,
+          "total": 10,
+          "recall": 1.0
+        },
+        "english": {
+          "hits": 7,
+          "total": 10,
+          "recall": 0.7
+        },
+        "all": {
+          "hits": 27,
+          "total": 30,
+          "recall": 0.9
+        }
+      },
+      "mean_rank_of_hits": 1.4814814814814814,
+      "seconds_mean": 0.17131846328265965,
+      "seconds_p95": 0.24850720027461648
+    },
+    "rerank": {
+      "by_type": {
+        "name": {
+          "hits": 10,
+          "total": 10,
+          "recall": 1.0
+        },
+        "code": {
+          "hits": 9,
+          "total": 10,
+          "recall": 0.9
+        },
+        "english": {
+          "hits": 9,
+          "total": 10,
+          "recall": 0.9
+        },
+        "all": {
+          "hits": 28,
+          "total": 30,
+          "recall": 0.9333333333333333
+        }
+      },
+      "mean_rank_of_hits": 1.5714285714285714,
+      "seconds_mean": 2.700933183295031,
+      "seconds_p95": 3.2238472998142242
+    }
+  },
+  "results": [
+    {
+      "id": "n01",
+      "type": "name",
+      "query": "register",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_registry.py::test_register_class_meta_option",
+        "src/marshmallow/class_registry.py::register",
+        "tests/base.py::User.__init__",
+        "tests/test_serialization.py::TestFieldSerialization.test_time_field",
+        "src/marshmallow/decorators.py::pre_dump"
+      ],
+      "seconds": 0.10063070012256503
+    },
+    {
+      "id": "n02",
+      "type": "name",
+      "query": "get_class",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "examples/flask_example.py::<module>",
+        "src/marshmallow/schema.py::Schema",
+        "tests/test_utils.py::<module>",
+        "src/marshmallow/schema.py::_get_fields_by_mro",
+        "src/marshmallow/schema.py::<module>"
+      ],
+      "seconds": 0.07219320023432374
+    },
+    {
+      "id": "n03",
+      "type": "name",
+      "query": "set_value",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/utils.py::set_value",
+        "src/marshmallow/fields.py::Function",
+        "tests/test_serialization.py::TestFieldSerialization",
+        "src/marshmallow/schema.py::Schema._deserialize"
+      ],
+      "seconds": 0.004668599925935268
+    },
+    {
+      "id": "n04",
+      "type": "name",
+      "query": "ensure_text_type",
+      "mode": "keyword",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/utils.py::<module>",
+        "src/marshmallow/fields.py::Enum.__init__",
+        "tests/test_validate.py::<module>",
+        "src/marshmallow/fields.py::IP._deserialize"
+      ],
+      "seconds": 0.003189799841493368
+    },
+    {
+      "id": "n05",
+      "type": "name",
+      "query": "_invoke_load_processors",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema",
+        "tests/test_decorators.py::test_decorated_processors",
+        "src/marshmallow/schema.py::Schema._invoke_load_processors",
+        "tests/test_decorators.py::<module>",
+        "src/marshmallow/fields.py::Field"
+      ],
+      "seconds": 0.003412600141018629
+    },
+    {
+      "id": "n06",
+      "type": "name",
+      "query": "_resolve_field_instance",
+      "mode": "keyword",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/fields.py::Mapping.__init__",
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/fields.py::<module>"
+      ],
+      "seconds": 0.0054209004156291485
+    },
+    {
+      "id": "n07",
+      "type": "name",
+      "query": "make_error",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "tests/test_fields.py::TestErrorMessages.test_make_error_key_doesnt_exist",
+        "tests/test_fields.py::TestErrorMessages",
+        "src/marshmallow/fields.py::Field.make_error",
+        "tests/test_fields.py::TestErrorMessages.test_make_error",
+        "tests/test_schema.py::test_errored_fields_do_not_appear_in_output"
+      ],
+      "seconds": 0.004197800066322088
+    },
+    {
+      "id": "n08",
+      "type": "name",
+      "query": "callable_or_raise",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/utils.py::callable_or_raise",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/fields.py::Nested.__init__",
+        "src/marshmallow/fields.py::Field._normalize_processors"
+      ],
+      "seconds": 0.0036534001119434834
+    },
+    {
+      "id": "n09",
+      "type": "name",
+      "query": "timedelta_to_microseconds",
+      "mode": "keyword",
+      "rank": 4,
+      "top_ids": [
+        "src/marshmallow/fields.py::TimeDelta",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_timedelta_field_deserialization",
+        "tests/test_serialization.py::TestFieldSerialization.test_timedelta_field",
+        "src/marshmallow/utils.py::timedelta_to_microseconds",
+        "src/marshmallow/fields.py::TimeDelta._serialize"
+      ],
+      "seconds": 0.002429600339382887
+    },
+    {
+      "id": "n10",
+      "type": "name",
+      "query": "_normalize_nested_options",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/schema.py::Schema._normalize_nested_options",
+        "src/marshmallow/fields.py::Nested._nested_normalized_option",
+        "src/marshmallow/schema.py::Schema.__apply_nested_option"
+      ],
+      "seconds": 0.0025702998973429203
+    },
+    {
+      "id": "c01",
+      "type": "code",
+      "query": "class_registry.register(name, cls)",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "src/marshmallow/class_registry.py::register",
+        "tests/test_registry.py::<module>",
+        "tests/test_schema.py::<module>",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module"
+      ],
+      "seconds": 0.012813199777156115
+    },
+    {
+      "id": "c02",
+      "type": "code",
+      "query": "schema_class = class_registry.get_class(nested, all=False)",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "tests/test_schema.py::<module>",
+        "src/marshmallow/class_registry.py::<module>",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/schema.py::Schema.Meta"
+      ],
+      "seconds": 0.016804200131446123
+    },
+    {
+      "id": "c03",
+      "type": "code",
+      "query": "set_value(ret_d, key, value)",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/utils.py::set_value",
+        "src/marshmallow/schema.py::Schema._serialize",
+        "src/marshmallow/fields.py::Field",
+        "tests/test_deserialization.py::TestFieldDeserialization"
+      ],
+      "seconds": 0.009686499834060669
+    },
+    {
+      "id": "c04",
+      "type": "code",
+      "query": "if many and not utils.is_collection(value):",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "tests/test_decorators.py::test_decorated_processors",
+        "src/marshmallow/schema.py::Schema._do_load",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/schema.py::Schema"
+      ],
+      "seconds": 0.007563499733805656
+    },
+    {
+      "id": "c05",
+      "type": "code",
+      "query": "return get_value(obj, attr, default)",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field.get_value",
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/fields.py::Field.serialize",
+        "src/marshmallow/schema.py::Schema.get_attribute",
+        "src/marshmallow/schema.py::Schema"
+      ],
+      "seconds": 0.009230299852788448
+    },
+    {
+      "id": "c06",
+      "type": "code",
+      "query": "self.inner = _resolve_field_instance(cls_or_instance)",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/fields.py::List",
+        "src/marshmallow/fields.py::Mapping.__init__"
+      ],
+      "seconds": 0.011493999976664782
+    },
+    {
+      "id": "c07",
+      "type": "code",
+      "query": "self._invoke_field_validators(error_store=error_store, data=result, many=many)",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/schema.py::Schema._do_load",
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators",
+        "tests/test_deserialization.py::TestSchemaDeserialization"
+      ],
+      "seconds": 0.016664599999785423
+    },
+    {
+      "id": "c08",
+      "type": "code",
+      "query": "if utils.is_iterable_but_not_string(processors):",
+      "mode": "keyword",
+      "rank": 5,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Field._normalize_processors",
+        "src/marshmallow/utils.py::<module>",
+        "src/marshmallow/fields.py::<module>",
+        "src/marshmallow/utils.py::is_iterable_but_not_string"
+      ],
+      "seconds": 0.007049700245261192
+    },
+    {
+      "id": "c09",
+      "type": "code",
+      "query": "super()._bind_to_schema(field_name, parent)",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::List._bind_to_schema",
+        "src/marshmallow/fields.py::Tuple._bind_to_schema",
+        "src/marshmallow/fields.py::Method._bind_to_schema",
+        "src/marshmallow/fields.py::Mapping._bind_to_schema",
+        "src/marshmallow/fields.py::_TemporalField._bind_to_schema"
+      ],
+      "seconds": 0.011226399801671505
+    },
+    {
+      "id": "c10",
+      "type": "code",
+      "query": "self._run_validator(validator, data, error_store=error_store, many=many, partial=partial)",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/schema.py::Schema._do_load",
+        "src/marshmallow/schema.py::Schema._run_validator",
+        "tests/test_deserialization.py::TestSchemaDeserialization",
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators"
+      ],
+      "seconds": 0.014819500036537647
+    },
+    {
+      "id": "e01",
+      "type": "english",
+      "query": "registering a schema with the same name twice",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "tests/test_registry.py::<module>",
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "tests/base.py::UserSchema",
+        "src/marshmallow/schema.py::Schema.Meta",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module"
+      ],
+      "seconds": 0.008972299750894308
+    },
+    {
+      "id": "e02",
+      "type": "english",
+      "query": "decode bytes that are not valid utf-8",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "tests/test_deserialization.py::TestFieldDeserialization",
+        "src/marshmallow/validate.py::Regexp",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/validate.py::Regexp.__init__",
+        "src/marshmallow/fields.py::UUID._validated"
+      ],
+      "seconds": 0.006047399714589119
+    },
+    {
+      "id": "e03",
+      "type": "english",
+      "query": "assign a value inside nested dicts using a dotted key like 'a.b.c'",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Mapping",
+        "tests/test_deserialization.py::TestValidation.test_deeply_nested_partial_load",
+        "tests/test_deserialization.py::TestSchemaDeserialization"
+      ],
+      "seconds": 0.012949700001627207
+    },
+    {
+      "id": "e04",
+      "type": "english",
+      "query": "check that a number is between a minimum and a maximum",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/validate.py::Length",
+        "src/marshmallow/validate.py::Range",
+        "src/marshmallow/fields.py::<module>",
+        "performance/benchmark.py::main",
+        "src/marshmallow/validate.py::Length.__init__"
+      ],
+      "seconds": 0.0030783996917307377
+    },
+    {
+      "id": "e05",
+      "type": "english",
+      "query": "reject a string whose length is too short or too long",
+      "mode": "keyword",
+      "rank": 4,
+      "top_ids": [
+        "tests/test_validate.py::<module>",
+        "tests/test_deserialization.py::TestFieldDeserialization",
+        "src/marshmallow/fields.py::<module>",
+        "src/marshmallow/validate.py::Length",
+        "src/marshmallow/fields.py::Url"
+      ],
+      "seconds": 0.007834299933165312
+    },
+    {
+      "id": "e06",
+      "type": "english",
+      "query": "value must be one of a fixed set of allowed choices",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Enum",
+        "src/marshmallow/validate.py::OneOf",
+        "src/marshmallow/validate.py::OneOf.options",
+        "src/marshmallow/fields.py::TimeDelta",
+        "src/marshmallow/fields.py::Field"
+      ],
+      "seconds": 0.008576299995183945
+    },
+    {
+      "id": "e07",
+      "type": "english",
+      "query": "build a schema class on the fly from a dictionary of fields",
+      "mode": "keyword",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/schema.py::Schema.Meta",
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "src/marshmallow/schema.py::SchemaMeta",
+        "src/marshmallow/fields.py::Field"
+      ],
+      "seconds": 0.016984099987894297
+    },
+    {
+      "id": "e08",
+      "type": "english",
+      "query": "serialize only one field of a nested schema instead of the whole object",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "tests/test_schema.py::<module>",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/fields.py::Mapping",
+        "src/marshmallow/schema.py::Schema.Meta"
+      ],
+      "seconds": 0.018068600445985794
+    },
+    {
+      "id": "e09",
+      "type": "english",
+      "query": "collect validation errors from several fields into one dictionary",
+      "mode": "keyword",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/schema.py::Schema.validate",
+        "tests/test_schema.py::<module>",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/decorators.py::validates_schema"
+      ],
+      "seconds": 0.013972300104796886
+    },
+    {
+      "id": "e10",
+      "type": "english",
+      "query": "decorator that marks a method as a schema-level validator",
+      "mode": "keyword",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/decorators.py::<module>",
+        "src/marshmallow/decorators.py::validates_schema",
+        "tests/test_decorators.py::<module>",
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/schema.py::Schema._do_load"
+      ],
+      "seconds": 0.012670599855482578
+    },
+    {
+      "id": "n01",
+      "type": "name",
+      "query": "register",
+      "mode": "vector",
+      "rank": null,
+      "top_ids": [
+        "tests/test_registry.py::A",
+        "tests/test_registry.py::C",
+        "tests/test_registry.py::B",
+        "tests/base.py::User.__init__",
+        "tests/test_registry.py::C.__init__"
+      ],
+      "seconds": 0.26005190005525947
+    },
+    {
+      "id": "n02",
+      "type": "name",
+      "query": "get_class",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::get_class#3",
+        "src/marshmallow/class_registry.py::get_class",
+        "src/marshmallow/class_registry.py::get_class#2",
+        "tests/mypy_test_cases/test_class_registry.py::<module>",
+        "examples/flask_example.py::Base"
+      ],
+      "seconds": 0.10883149970322847
+    },
+    {
+      "id": "n03",
+      "type": "name",
+      "query": "set_value",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_utils.py::test_set_value",
+        "src/marshmallow/utils.py::set_value",
+        "tests/base.py::Uppercased",
+        "src/marshmallow/fields.py::Constant._serialize",
+        "src/marshmallow/validate.py::Validator.__call__"
+      ],
+      "seconds": 0.1114622000604868
+    },
+    {
+      "id": "n04",
+      "type": "name",
+      "query": "ensure_text_type",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._serialize",
+        "src/marshmallow/validate.py::ContainsOnly._format_error",
+        "src/marshmallow/fields.py::Number.num_type",
+        "src/marshmallow/fields.py::String._deserialize"
+      ],
+      "seconds": 0.11302360007539392
+    },
+    {
+      "id": "n05",
+      "type": "name",
+      "query": "_invoke_load_processors",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_load_processors",
+        "tests/test_decorators.py::test_load_processors_receive_unknown",
+        "src/marshmallow/schema.py::Schema._invoke_processors",
+        "src/marshmallow/fields.py::Field._normalize_processors",
+        "tests/test_context.py::TestContext.test_decorated_processors_with_context"
+      ],
+      "seconds": 0.12485209992155433
+    },
+    {
+      "id": "n06",
+      "type": "name",
+      "query": "_resolve_field_instance",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/exceptions.py::_FieldInstanceResolutionError",
+        "examples/inflection_example.py::CamelCaseSchema.on_bind_field",
+        "examples/inflection_example.py::CamelCaseSchema",
+        "src/marshmallow/fields.py::Field.__repr__"
+      ],
+      "seconds": 0.12162560038268566
+    },
+    {
+      "id": "n07",
+      "type": "name",
+      "query": "make_error",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_fields.py::TestErrorMessages.test_make_error",
+        "src/marshmallow/fields.py::Field.make_error",
+        "src/marshmallow/validate.py::OneOf._format_error",
+        "tests/test_fields.py::TestErrorMessages.test_make_error_key_doesnt_exist",
+        "tests/test_error_store.py::TestMergeErrors.test_merging_custom_error_and_string"
+      ],
+      "seconds": 0.10508929984644055
+    },
+    {
+      "id": "n08",
+      "type": "name",
+      "query": "callable_or_raise",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::callable_or_raise",
+        "tests/test_fields.py::TestField.test_error_raised_if_uncallable_validator_passed",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_function_field_deserialization_with_callable",
+        "tests/test_serialization.py::TestFieldSerialization.test_function_field_passed_uncallable_object",
+        "tests/test_fields.py::TestFieldPreAndPostLoad.test_invalid_type_passed_to_post_load"
+      ],
+      "seconds": 0.12619209988042712
+    },
+    {
+      "id": "n09",
+      "type": "name",
+      "query": "timedelta_to_microseconds",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::timedelta_to_microseconds",
+        "src/marshmallow/fields.py::TimeDelta._serialize",
+        "src/marshmallow/fields.py::TimeDelta.__init__",
+        "tests/test_serialization.py::TestFieldSerialization.test_timedelta_field",
+        "src/marshmallow/utils.py::timestamp_ms"
+      ],
+      "seconds": 0.2139286999590695
+    },
+    {
+      "id": "n10",
+      "type": "name",
+      "query": "_normalize_nested_options",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._nested_normalized_option",
+        "src/marshmallow/schema.py::Schema._normalize_nested_options",
+        "src/marshmallow/schema.py::Schema.__apply_nested_option",
+        "src/marshmallow/fields.py::Nested._load",
+        "src/marshmallow/fields.py::Nested._serialize"
+      ],
+      "seconds": 0.30154550028964877
+    },
+    {
+      "id": "c01",
+      "type": "code",
+      "query": "class_registry.register(name, cls)",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::register",
+        "tests/test_registry.py::C",
+        "tests/test_registry.py::C.__init__",
+        "src/marshmallow/schema.py::SchemaMeta.__init__",
+        "tests/mypy_test_cases/test_class_registry.py::<module>"
+      ],
+      "seconds": 0.17894709995016456
+    },
+    {
+      "id": "c02",
+      "type": "code",
+      "query": "schema_class = class_registry.get_class(nested, all=False)",
+      "mode": "vector",
+      "rank": 5,
+      "top_ids": [
+        "tests/test_registry.py::test_invalid_class_name_in_nested_field_raises_error",
+        "src/marshmallow/class_registry.py::<module>",
+        "src/marshmallow/fields.py::Nested.schema",
+        "src/marshmallow/fields.py::Nested._serialize",
+        "src/marshmallow/class_registry.py::get_class#3"
+      ],
+      "seconds": 0.16474389983341098
+    },
+    {
+      "id": "c03",
+      "type": "code",
+      "query": "set_value(ret_d, key, value)",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_utils.py::test_set_value",
+        "src/marshmallow/fields.py::Constant._deserialize",
+        "src/marshmallow/fields.py::Constant._serialize",
+        "src/marshmallow/utils.py::_get_value_for_key"
+      ],
+      "seconds": 0.16138340020552278
+    },
+    {
+      "id": "c04",
+      "type": "code",
+      "query": "if many and not utils.is_collection(value):",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::is_collection",
+        "src/marshmallow/fields.py::Nested._test_collection",
+        "src/marshmallow/exceptions.py::StringNotCollectionError",
+        "tests/test_utils.py::test_is_collection",
+        "tests/test_options.py::TestManyOption.ManySchema.Meta"
+      ],
+      "seconds": 0.17177690006792545
+    },
+    {
+      "id": "c05",
+      "type": "code",
+      "query": "return get_value(obj, attr, default)",
+      "mode": "vector",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/utils.py::_get_value_for_key",
+        "src/marshmallow/schema.py::Schema.get_attribute",
+        "src/marshmallow/utils.py::get_value",
+        "tests/test_schema.py::get_from_dict",
+        "src/marshmallow/fields.py::Field.get_value"
+      ],
+      "seconds": 0.2154799997806549
+    },
+    {
+      "id": "c06",
+      "type": "code",
+      "query": "self.inner = _resolve_field_instance(cls_or_instance)",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/exceptions.py::_FieldInstanceResolutionError",
+        "examples/inflection_example.py::CamelCaseSchema.on_bind_field",
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/fields.py::Tuple.__init__"
+      ],
+      "seconds": 0.20696299988776445
+    },
+    {
+      "id": "c07",
+      "type": "code",
+      "query": "self._invoke_field_validators(error_store=error_store, data=result, many=many)",
+      "mode": "vector",
+      "rank": 4,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field._validate",
+        "src/marshmallow/fields.py::Field._validate_all",
+        "tests/test_schema.py::TestValidate.test_validate_many",
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/fields.py::Field.make_error"
+      ],
+      "seconds": 0.21490149991586804
+    },
+    {
+      "id": "c08",
+      "type": "code",
+      "query": "if utils.is_iterable_but_not_string(processors):",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field._normalize_processors",
+        "src/marshmallow/utils.py::is_iterable_but_not_string",
+        "src/marshmallow/schema.py::Schema._invoke_load_processors",
+        "src/marshmallow/utils.py::is_generator",
+        "src/marshmallow/validate.py::NoneOf._repr_args"
+      ],
+      "seconds": 0.18895680038258433
+    },
+    {
+      "id": "c09",
+      "type": "code",
+      "query": "super()._bind_to_schema(field_name, parent)",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.on_bind_field",
+        "src/marshmallow/fields.py::Field._bind_to_schema",
+        "tests/test_schema.py::test_on_bind_field_hook",
+        "src/marshmallow/schema.py::Schema._bind_field",
+        "examples/inflection_example.py::CamelCaseSchema"
+      ],
+      "seconds": 0.1933712000027299
+    },
+    {
+      "id": "c10",
+      "type": "code",
+      "query": "self._run_validator(validator, data, error_store=error_store, many=many, partial=partial)",
+      "mode": "vector",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.handle_error",
+        "examples/flask_example.py::must_not_be_blank",
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "performance/benchmark.py::must_not_be_blank",
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators"
+      ],
+      "seconds": 0.1929132998920977
+    },
+    {
+      "id": "e01",
+      "type": "english",
+      "query": "registering a schema with the same name twice",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_registry.py::test_multiple_classes_with_same_name_raises_error",
+        "src/marshmallow/class_registry.py::register",
+        "src/marshmallow/schema.py::SchemaMeta.__init__",
+        "tests/test_registry.py::BSchema",
+        "tests/test_schema.py::test_class_registry_returns_schema_type"
+      ],
+      "seconds": 0.1292094001546502
+    },
+    {
+      "id": "e02",
+      "type": "english",
+      "query": "decode bytes that are not valid utf-8",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._deserialize",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_field_deserialization_with_validator_with_nonascii_input",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_enum_field_by_symbol_not_string",
+        "src/marshmallow/validate.py::Regexp._format_error"
+      ],
+      "seconds": 0.12767900014296174
+    },
+    {
+      "id": "e03",
+      "type": "english",
+      "query": "assign a value inside nested dicts using a dotted key like 'a.b.c'",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_fields.py::TestDictNested",
+        "src/marshmallow/schema.py::Schema.__apply_nested_option",
+        "tests/test_fields.py::TestDictNested.test_dict_nested_partial_propagated_to_nested",
+        "src/marshmallow/fields.py::Nested._nested_normalized_option"
+      ],
+      "seconds": 0.17807270027697086
+    },
+    {
+      "id": "e04",
+      "type": "english",
+      "query": "check that a number is between a minimum and a maximum",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::Range.__call__",
+        "src/marshmallow/validate.py::Range._format_error",
+        "tests/test_validate.py::test_range_min",
+        "tests/test_validate.py::test_range_custom_message",
+        "src/marshmallow/validate.py::Range.__init__"
+      ],
+      "seconds": 0.19983870023861527
+    },
+    {
+      "id": "e05",
+      "type": "english",
+      "query": "reject a string whose length is too short or too long",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/validate.py::Length._format_error",
+        "src/marshmallow/validate.py::Length.__call__",
+        "src/marshmallow/validate.py::Length._repr_args",
+        "tests/test_validate.py::test_length_custom_message",
+        "tests/test_validate.py::test_length_min"
+      ],
+      "seconds": 0.2000823002308607
+    },
+    {
+      "id": "e06",
+      "type": "english",
+      "query": "value must be one of a fixed set of allowed choices",
+      "mode": "vector",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/validate.py::ContainsOnly",
+        "src/marshmallow/validate.py::OneOf",
+        "src/marshmallow/validate.py::OneOf.__call__",
+        "src/marshmallow/validate.py::ContainsOnly.__call__",
+        "src/marshmallow/validate.py::OneOf.options"
+      ],
+      "seconds": 0.16443359991535544
+    },
+    {
+      "id": "e07",
+      "type": "english",
+      "query": "build a schema class on the fly from a dictionary of fields",
+      "mode": "vector",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "tests/test_schema.py::TestFromDict.test_generates_schema",
+        "src/marshmallow/schema.py::Schema.__init__",
+        "tests/test_schema.py::test_set_dict_class",
+        "src/marshmallow/schema.py::Schema._init_fields"
+      ],
+      "seconds": 0.15424960013478994
+    },
+    {
+      "id": "e08",
+      "type": "english",
+      "query": "serialize only one field of a nested schema instead of the whole object",
+      "mode": "vector",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._serialize",
+        "src/marshmallow/schema.py::Schema._serialize",
+        "src/marshmallow/fields.py::Nested._deserialize",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/fields.py::Field._serialize"
+      ],
+      "seconds": 0.15523650031536818
+    },
+    {
+      "id": "e09",
+      "type": "english",
+      "query": "collect validation errors from several fields into one dictionary",
+      "mode": "vector",
+      "rank": null,
+      "top_ids": [
+        "tests/test_error_store.py::TestMergeErrors.test_merging_dict_and_dict",
+        "src/marshmallow/fields.py::Field.make_error",
+        "tests/test_deserialization.py::TestSchemaDeserialization.test_multiple_errors_can_be_stored_for_a_field",
+        "tests/test_deserialization.py::TestSchemaDeserialization.test_validation_errors_are_stored",
+        "tests/test_schema.py::TestFieldValidation.test_raises_error_with_dict"
+      ],
+      "seconds": 0.12410200014710426
+    },
+    {
+      "id": "e10",
+      "type": "english",
+      "query": "decorator that marks a method as a schema-level validator",
+      "mode": "vector",
+      "rank": 5,
+      "top_ids": [
+        "src/marshmallow/decorators.py::validates",
+        "tests/test_decorators.py::ValidatesSchema",
+        "src/marshmallow/validate.py::Predicate.__call__",
+        "tests/test_decorators.py::ValidatesSchema.validate_foo",
+        "src/marshmallow/decorators.py::validates_schema"
+      ],
+      "seconds": 0.14213080005720258
+    },
+    {
+      "id": "n01",
+      "type": "name",
+      "query": "register",
+      "mode": "hybrid",
+      "rank": 2,
+      "top_ids": [
+        "tests/base.py::User.__init__",
+        "src/marshmallow/class_registry.py::register",
+        "tests/test_registry.py::test_register_class_meta_option",
+        "tests/base.py::User",
+        "src/marshmallow/decorators.py::validates"
+      ],
+      "seconds": 0.0671045002527535
+    },
+    {
+      "id": "n02",
+      "type": "name",
+      "query": "get_class",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::get_class#3",
+        "src/marshmallow/class_registry.py::get_class",
+        "src/marshmallow/class_registry.py::get_class#2",
+        "tests/test_schema.py::TestGetAttribute.test_get_attribute_is_used",
+        "src/marshmallow/schema.py::_get_fields"
+      ],
+      "seconds": 0.11310199974104762
+    },
+    {
+      "id": "n03",
+      "type": "name",
+      "query": "set_value",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_utils.py::test_set_value",
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/fields.py::Function",
+        "tests/base.py::Uppercased"
+      ],
+      "seconds": 0.10912719974294305
+    },
+    {
+      "id": "n04",
+      "type": "name",
+      "query": "ensure_text_type",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._serialize",
+        "src/marshmallow/fields.py::String._deserialize",
+        "tests/test_validate.py::test_oneof_text",
+        "src/marshmallow/utils.py::<module>"
+      ],
+      "seconds": 0.11991290003061295
+    },
+    {
+      "id": "n05",
+      "type": "name",
+      "query": "_invoke_load_processors",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_load_processors",
+        "tests/test_decorators.py::test_load_processors_receive_unknown",
+        "tests/test_decorators.py::test_decorated_processors",
+        "src/marshmallow/schema.py::Schema._invoke_processors",
+        "src/marshmallow/schema.py::Schema._invoke_dump_processors"
+      ],
+      "seconds": 0.13231740007176995
+    },
+    {
+      "id": "n06",
+      "type": "name",
+      "query": "_resolve_field_instance",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/exceptions.py::_FieldInstanceResolutionError",
+        "src/marshmallow/fields.py::Mapping.__init__",
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "examples/inflection_example.py::CamelCaseSchema.on_bind_field"
+      ],
+      "seconds": 0.15981840016320348
+    },
+    {
+      "id": "n07",
+      "type": "name",
+      "query": "make_error",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field.make_error",
+        "tests/test_fields.py::TestErrorMessages.test_make_error_key_doesnt_exist",
+        "tests/test_fields.py::TestErrorMessages.test_make_error",
+        "tests/test_fields.py::TestErrorMessages",
+        "src/marshmallow/validate.py::OneOf._format_error"
+      ],
+      "seconds": 0.13116460014134645
+    },
+    {
+      "id": "n08",
+      "type": "name",
+      "query": "callable_or_raise",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::callable_or_raise",
+        "tests/test_fields.py::TestField.test_error_raised_if_uncallable_validator_passed",
+        "src/marshmallow/fields.py::Field",
+        "src/marshmallow/fields.py::Nested",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_function_field_deserialization_with_callable"
+      ],
+      "seconds": 0.14287919970229268
+    },
+    {
+      "id": "n09",
+      "type": "name",
+      "query": "timedelta_to_microseconds",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::timedelta_to_microseconds",
+        "tests/test_serialization.py::TestFieldSerialization.test_timedelta_field",
+        "src/marshmallow/fields.py::TimeDelta._serialize",
+        "src/marshmallow/fields.py::TimeDelta",
+        "tests/test_deserialization.py::TestFieldDeserialization.test_timedelta_field_deserialization"
+      ],
+      "seconds": 0.11959589971229434
+    },
+    {
+      "id": "n10",
+      "type": "name",
+      "query": "_normalize_nested_options",
+      "mode": "hybrid",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._nested_normalized_option",
+        "src/marshmallow/schema.py::Schema._normalize_nested_options",
+        "src/marshmallow/schema.py::Schema.__apply_nested_option",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/fields.py::Nested.__init__"
+      ],
+      "seconds": 0.1481270003132522
+    },
+    {
+      "id": "c01",
+      "type": "code",
+      "query": "class_registry.register(name, cls)",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::register",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module",
+        "src/marshmallow/class_registry.py::<module>",
+        "src/marshmallow/class_registry.py::get_class#3",
+        "tests/test_registry.py::test_multiple_classes_with_same_name_raises_error"
+      ],
+      "seconds": 0.19974259985610843
+    },
+    {
+      "id": "c02",
+      "type": "code",
+      "query": "schema_class = class_registry.get_class(nested, all=False)",
+      "mode": "hybrid",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::<module>",
+        "src/marshmallow/class_registry.py::get_class#3",
+        "src/marshmallow/fields.py::Nested.schema",
+        "src/marshmallow/fields.py::Nested",
+        "tests/test_schema.py::<module>"
+      ],
+      "seconds": 0.24279209971427917
+    },
+    {
+      "id": "c03",
+      "type": "code",
+      "query": "set_value(ret_d, key, value)",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_utils.py::test_set_value",
+        "tests/test_utils.py::test_get_value_from_dict",
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/schema.py::Schema._serialize"
+      ],
+      "seconds": 0.1854509999975562
+    },
+    {
+      "id": "c04",
+      "type": "code",
+      "query": "if many and not utils.is_collection(value):",
+      "mode": "hybrid",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._test_collection",
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/utils.py::is_collection",
+        "tests/test_decorators.py::test_decorated_processors",
+        "src/marshmallow/schema.py::Schema._do_load"
+      ],
+      "seconds": 0.1685500997118652
+    },
+    {
+      "id": "c05",
+      "type": "code",
+      "query": "return get_value(obj, attr, default)",
+      "mode": "hybrid",
+      "rank": 4,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field.get_value",
+        "src/marshmallow/schema.py::Schema.get_attribute",
+        "src/marshmallow/utils.py::_get_value_for_key",
+        "src/marshmallow/utils.py::get_value",
+        "src/marshmallow/fields.py::Field.serialize"
+      ],
+      "seconds": 0.14775909995660186
+    },
+    {
+      "id": "c06",
+      "type": "code",
+      "query": "self.inner = _resolve_field_instance(cls_or_instance)",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/exceptions.py::_FieldInstanceResolutionError",
+        "examples/inflection_example.py::CamelCaseSchema.on_bind_field"
+      ],
+      "seconds": 0.1672732001170516
+    },
+    {
+      "id": "c07",
+      "type": "code",
+      "query": "self._invoke_field_validators(error_store=error_store, data=result, many=many)",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema",
+        "src/marshmallow/fields.py::Field._validate",
+        "src/marshmallow/schema.py::Schema._do_load",
+        "src/marshmallow/fields.py::Field._validate_all"
+      ],
+      "seconds": 0.18879219982773066
+    },
+    {
+      "id": "c08",
+      "type": "code",
+      "query": "if utils.is_iterable_but_not_string(processors):",
+      "mode": "hybrid",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field._normalize_processors",
+        "src/marshmallow/utils.py::is_iterable_but_not_string",
+        "tests/test_decorators.py::test_decorated_processors",
+        "src/marshmallow/utils.py::is_collection",
+        "src/marshmallow/schema.py::Schema._invoke_processors"
+      ],
+      "seconds": 0.19416569964960217
+    },
+    {
+      "id": "c09",
+      "type": "code",
+      "query": "super()._bind_to_schema(field_name, parent)",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field._bind_to_schema",
+        "src/marshmallow/fields.py::Method._bind_to_schema",
+        "src/marshmallow/schema.py::Schema._bind_field",
+        "src/marshmallow/fields.py::Mapping._bind_to_schema",
+        "src/marshmallow/fields.py::_TemporalField._bind_to_schema"
+      ],
+      "seconds": 0.2441233997233212
+    },
+    {
+      "id": "c10",
+      "type": "code",
+      "query": "self._run_validator(validator, data, error_store=error_store, many=many, partial=partial)",
+      "mode": "hybrid",
+      "rank": 4,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators",
+        "src/marshmallow/schema.py::Schema.handle_error",
+        "src/marshmallow/schema.py::Schema._run_validator",
+        "src/marshmallow/schema.py::Schema.validate"
+      ],
+      "seconds": 0.25470059970393777
+    },
+    {
+      "id": "e01",
+      "type": "english",
+      "query": "registering a schema with the same name twice",
+      "mode": "hybrid",
+      "rank": null,
+      "top_ids": [
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module",
+        "tests/test_schema.py::TestFromDict.test_generated_schemas_are_not_registered",
+        "tests/test_registry.py::test_register_class_meta_option",
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "tests/test_registry.py::<module>"
+      ],
+      "seconds": 0.11722670029848814
+    },
+    {
+      "id": "e02",
+      "type": "english",
+      "query": "decode bytes that are not valid utf-8",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._deserialize",
+        "src/marshmallow/validate.py::Regexp._format_error",
+        "src/marshmallow/validate.py::Regexp.__call__#2",
+        "tests/test_deserialization.py::TestFieldDeserialization"
+      ],
+      "seconds": 0.12953409971669316
+    },
+    {
+      "id": "e03",
+      "type": "english",
+      "query": "assign a value inside nested dicts using a dotted key like 'a.b.c'",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/schema.py::Schema",
+        "tests/test_fields.py::TestDictNested",
+        "src/marshmallow/fields.py::Mapping"
+      ],
+      "seconds": 0.18980380007997155
+    },
+    {
+      "id": "e04",
+      "type": "english",
+      "query": "check that a number is between a minimum and a maximum",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::Range",
+        "src/marshmallow/validate.py::Length",
+        "src/marshmallow/validate.py::Length.__init__",
+        "tests/test_validate.py::test_length_equal",
+        "src/marshmallow/validate.py::Range.__call__"
+      ],
+      "seconds": 0.167936900164932
+    },
+    {
+      "id": "e05",
+      "type": "english",
+      "query": "reject a string whose length is too short or too long",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::Length",
+        "src/marshmallow/validate.py::Length.__call__",
+        "tests/test_validate.py::test_length_repr",
+        "tests/test_validate.py::<module>",
+        "src/marshmallow/validate.py::Length._format_error"
+      ],
+      "seconds": 0.17720740009099245
+    },
+    {
+      "id": "e06",
+      "type": "english",
+      "query": "value must be one of a fixed set of allowed choices",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::OneOf",
+        "src/marshmallow/validate.py::OneOf.options",
+        "src/marshmallow/validate.py::ContainsOnly",
+        "src/marshmallow/validate.py::ContainsNoneOf",
+        "tests/test_validate.py::test_oneof_repr"
+      ],
+      "seconds": 0.21915689995512366
+    },
+    {
+      "id": "e07",
+      "type": "english",
+      "query": "build a schema class on the fly from a dictionary of fields",
+      "mode": "hybrid",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "src/marshmallow/schema.py::Schema.__init__",
+        "src/marshmallow/schema.py::SchemaMeta",
+        "src/marshmallow/schema.py::SchemaMeta.get_declared_fields",
+        "src/marshmallow/schema.py::Schema.Meta"
+      ],
+      "seconds": 0.23857099981978536
+    },
+    {
+      "id": "e08",
+      "type": "english",
+      "query": "serialize only one field of a nested schema instead of the whole object",
+      "mode": "hybrid",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/fields.py::Nested.schema",
+        "tests/test_serialization.py::test_nested_field_many_serializing_generator",
+        "tests/test_schema.py::TestNestedSchema.test_nested_fields_must_be_passed_a_serializer",
+        "tests/test_schema.py::<module>"
+      ],
+      "seconds": 0.22457299986854196
+    },
+    {
+      "id": "e09",
+      "type": "english",
+      "query": "collect validation errors from several fields into one dictionary",
+      "mode": "hybrid",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.validate",
+        "src/marshmallow/fields.py::Field",
+        "tests/test_error_store.py::TestMergeErrors.test_merging_dict_and_dict",
+        "src/marshmallow/fields.py::Field.make_error",
+        "tests/test_schema.py::<module>"
+      ],
+      "seconds": 0.19053780008107424
+    },
+    {
+      "id": "e10",
+      "type": "english",
+      "query": "decorator that marks a method as a schema-level validator",
+      "mode": "hybrid",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/decorators.py::<module>",
+        "src/marshmallow/decorators.py::validates_schema",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_decorated_validators",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_data_key_is_used_in_errors_dict",
+        "tests/test_decorators.py::test_decorated_processors"
+      ],
+      "seconds": 0.24850720027461648
+    },
+    {
+      "id": "n01",
+      "type": "name",
+      "query": "register",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_registry.py::test_register_class_meta_option",
+        "src/marshmallow/class_registry.py::register",
+        "src/marshmallow/decorators.py::validates",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module",
+        "src/marshmallow/decorators.py::post_dump"
+      ],
+      "seconds": 2.642528399825096
+    },
+    {
+      "id": "n02",
+      "type": "name",
+      "query": "get_class",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::get_class#3",
+        "src/marshmallow/class_registry.py::get_class",
+        "src/marshmallow/class_registry.py::get_class#2",
+        "tests/mypy_test_cases/test_class_registry.py::<module>",
+        "src/marshmallow/experimental/context.py::Context.get"
+      ],
+      "seconds": 2.4919388997368515
+    },
+    {
+      "id": "n03",
+      "type": "name",
+      "query": "set_value",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_utils.py::test_set_value",
+        "src/marshmallow/fields.py::Field",
+        "tests/test_fields.py::TestField.test_custom_field_receives_data_key_if_set",
+        "tests/test_fields.py::TestField.test_custom_field_follows_data_key_if_set"
+      ],
+      "seconds": 2.839161999989301
+    },
+    {
+      "id": "n04",
+      "type": "name",
+      "query": "ensure_text_type",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._serialize",
+        "src/marshmallow/fields.py::String._deserialize",
+        "src/marshmallow/fields.py::IPInterface._deserialize",
+        "src/marshmallow/fields.py::IP._deserialize"
+      ],
+      "seconds": 2.4447333002462983
+    },
+    {
+      "id": "n05",
+      "type": "name",
+      "query": "_invoke_load_processors",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_load_processors",
+        "src/marshmallow/schema.py::Schema._invoke_dump_processors",
+        "src/marshmallow/schema.py::Schema._invoke_processors",
+        "tests/test_decorators.py::test_decorated_processors",
+        "tests/test_decorators.py::test_load_processors_receive_unknown"
+      ],
+      "seconds": 2.5204487000592053
+    },
+    {
+      "id": "n06",
+      "type": "name",
+      "query": "_resolve_field_instance",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "src/marshmallow/fields.py::Mapping.__init__",
+        "src/marshmallow/exceptions.py::_FieldInstanceResolutionError"
+      ],
+      "seconds": 2.5135180996730924
+    },
+    {
+      "id": "n07",
+      "type": "name",
+      "query": "make_error",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "tests/test_fields.py::TestErrorMessages.test_make_error",
+        "src/marshmallow/fields.py::Field.make_error",
+        "tests/test_fields.py::TestErrorMessages.test_make_error_key_doesnt_exist",
+        "src/marshmallow/fields.py::Number._validated",
+        "tests/test_fields.py::TestErrorMessages"
+      ],
+      "seconds": 2.2648521000519395
+    },
+    {
+      "id": "n08",
+      "type": "name",
+      "query": "callable_or_raise",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::callable_or_raise",
+        "src/marshmallow/fields.py::Function.__init__",
+        "tests/test_fields.py::TestField.test_error_raised_if_uncallable_validator_passed",
+        "tests/test_fields.py::TestFieldPreAndPostLoad.test_invalid_type_passed_to_pre_load",
+        "tests/test_fields.py::TestFieldPreAndPostLoad.test_invalid_type_passed_to_post_load"
+      ],
+      "seconds": 2.906765299849212
+    },
+    {
+      "id": "n09",
+      "type": "name",
+      "query": "timedelta_to_microseconds",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::timedelta_to_microseconds",
+        "src/marshmallow/fields.py::TimeDelta._serialize",
+        "tests/test_serialization.py::TestFieldSerialization.test_timedelta_field",
+        "src/marshmallow/fields.py::TimeDelta",
+        "src/marshmallow/fields.py::TimeDelta.__init__"
+      ],
+      "seconds": 1.7651259996928275
+    },
+    {
+      "id": "n10",
+      "type": "name",
+      "query": "_normalize_nested_options",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._normalize_nested_options",
+        "src/marshmallow/fields.py::Nested._nested_normalized_option",
+        "src/marshmallow/schema.py::Schema.__apply_nested_option",
+        "src/marshmallow/fields.py::Nested._serialize",
+        "src/marshmallow/fields.py::Nested.schema"
+      ],
+      "seconds": 2.639974100049585
+    },
+    {
+      "id": "c01",
+      "type": "code",
+      "query": "class_registry.register(name, cls)",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::SchemaMeta.__init__",
+        "src/marshmallow/class_registry.py::register",
+        "tests/test_registry.py::test_register_class_meta_option",
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module"
+      ],
+      "seconds": 2.68535550031811
+    },
+    {
+      "id": "c02",
+      "type": "code",
+      "query": "schema_class = class_registry.get_class(nested, all=False)",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/class_registry.py::get_class#3",
+        "src/marshmallow/class_registry.py::<module>",
+        "src/marshmallow/fields.py::Nested.schema",
+        "src/marshmallow/class_registry.py::get_class",
+        "tests/test_schema.py::test_class_registry_returns_schema_type"
+      ],
+      "seconds": 3.160547799896449
+    },
+    {
+      "id": "c03",
+      "type": "code",
+      "query": "set_value(ret_d, key, value)",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "tests/test_utils.py::test_set_value",
+        "tests/test_utils.py::test_get_value_from_dict",
+        "src/marshmallow/utils.py::_get_value_for_key",
+        "src/marshmallow/fields.py::Field"
+      ],
+      "seconds": 2.3074213000945747
+    },
+    {
+      "id": "c04",
+      "type": "code",
+      "query": "if many and not utils.is_collection(value):",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._test_collection",
+        "src/marshmallow/utils.py::is_collection",
+        "tests/test_utils.py::test_is_collection",
+        "src/marshmallow/schema.py::Schema._serialize",
+        "src/marshmallow/fields.py::Pluck._deserialize"
+      ],
+      "seconds": 2.50296219997108
+    },
+    {
+      "id": "c05",
+      "type": "code",
+      "query": "return get_value(obj, attr, default)",
+      "mode": "rerank",
+      "rank": 3,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.get_attribute",
+        "src/marshmallow/fields.py::Field.get_value",
+        "src/marshmallow/utils.py::get_value",
+        "src/marshmallow/utils.py::_get_value_for_key",
+        "src/marshmallow/fields.py::Field.serialize"
+      ],
+      "seconds": 3.0715827997773886
+    },
+    {
+      "id": "c06",
+      "type": "code",
+      "query": "self.inner = _resolve_field_instance(cls_or_instance)",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::List.__init__",
+        "src/marshmallow/fields.py::_resolve_field_instance",
+        "src/marshmallow/fields.py::Tuple.__init__",
+        "src/marshmallow/fields.py::List",
+        "src/marshmallow/fields.py::Mapping.__init__"
+      ],
+      "seconds": 2.718304299749434
+    },
+    {
+      "id": "c07",
+      "type": "code",
+      "query": "self._invoke_field_validators(error_store=error_store, data=result, many=many)",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators",
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema._run_validator",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_validator_nested_many_field_error",
+        "tests/test_schema.py::TestValidate.test_validate_many_doesnt_store_index_if_index_errors_option_is_false"
+      ],
+      "seconds": 2.8913511000573635
+    },
+    {
+      "id": "c08",
+      "type": "code",
+      "query": "if utils.is_iterable_but_not_string(processors):",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field._normalize_processors",
+        "src/marshmallow/utils.py::is_iterable_but_not_string",
+        "src/marshmallow/utils.py::is_collection",
+        "src/marshmallow/utils.py::is_sequence_but_not_string",
+        "src/marshmallow/utils.py::<module>"
+      ],
+      "seconds": 2.946074299979955
+    },
+    {
+      "id": "c09",
+      "type": "code",
+      "query": "super()._bind_to_schema(field_name, parent)",
+      "mode": "rerank",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::_TemporalField._bind_to_schema",
+        "src/marshmallow/fields.py::Mapping._bind_to_schema",
+        "src/marshmallow/fields.py::List._bind_to_schema",
+        "src/marshmallow/fields.py::Tuple._bind_to_schema",
+        "src/marshmallow/fields.py::Method._bind_to_schema"
+      ],
+      "seconds": 2.4805409000255167
+    },
+    {
+      "id": "c10",
+      "type": "code",
+      "query": "self._run_validator(validator, data, error_store=error_store, many=many, partial=partial)",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators",
+        "src/marshmallow/schema.py::Schema._run_validator",
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema._do_load",
+        "src/marshmallow/schema.py::Schema._deserialize"
+      ],
+      "seconds": 3.1870629000477493
+    },
+    {
+      "id": "e01",
+      "type": "english",
+      "query": "registering a schema with the same name twice",
+      "mode": "rerank",
+      "rank": 4,
+      "top_ids": [
+        "tests/test_registry.py::test_multiple_classes_with_same_name_raises_error",
+        "tests/test_registry.py::<module>",
+        "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module",
+        "src/marshmallow/class_registry.py::register",
+        "src/marshmallow/schema.py::SchemaMeta.__init__"
+      ],
+      "seconds": 2.4074006001465023
+    },
+    {
+      "id": "e02",
+      "type": "english",
+      "query": "decode bytes that are not valid utf-8",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::String",
+        "src/marshmallow/utils.py::ensure_text_type",
+        "src/marshmallow/fields.py::String._deserialize",
+        "src/marshmallow/validate.py::Regexp",
+        "src/marshmallow/schema.py::Schema.loads"
+      ],
+      "seconds": 2.3455937998369336
+    },
+    {
+      "id": "e03",
+      "type": "english",
+      "query": "assign a value inside nested dicts using a dotted key like 'a.b.c'",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/utils.py::set_value",
+        "src/marshmallow/fields.py::Mapping",
+        "tests/test_fields.py::TestNestedField.test_nested_instantiation_from_dict",
+        "tests/test_deserialization.py::TestValidation.test_deeply_nested_partial_load",
+        "src/marshmallow/fields.py::Nested"
+      ],
+      "seconds": 3.138141200412065
+    },
+    {
+      "id": "e04",
+      "type": "english",
+      "query": "check that a number is between a minimum and a maximum",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/validate.py::Length",
+        "src/marshmallow/validate.py::Range",
+        "src/marshmallow/validate.py::Length.__init__",
+        "tests/test_validate.py::test_range_custom_message",
+        "tests/test_validate.py::test_length_equal"
+      ],
+      "seconds": 2.53529499983415
+    },
+    {
+      "id": "e05",
+      "type": "english",
+      "query": "reject a string whose length is too short or too long",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::Length",
+        "tests/test_validate.py::test_length_custom_message",
+        "tests/test_deserialization.py::TestValidation.test_string_validator",
+        "src/marshmallow/fields.py::Url",
+        "src/marshmallow/fields.py::NaiveDateTime"
+      ],
+      "seconds": 2.6157014998607337
+    },
+    {
+      "id": "e06",
+      "type": "english",
+      "query": "value must be one of a fixed set of allowed choices",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/validate.py::OneOf",
+        "src/marshmallow/validate.py::OneOf.options",
+        "tests/test_validate.py::test_oneof_repr",
+        "src/marshmallow/validate.py::ContainsOnly",
+        "src/marshmallow/fields.py::Decimal"
+      ],
+      "seconds": 3.3833275996148586
+    },
+    {
+      "id": "e07",
+      "type": "english",
+      "query": "build a schema class on the fly from a dictionary of fields",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/schema.py::Schema.from_dict",
+        "src/marshmallow/schema.py::SchemaMeta",
+        "src/marshmallow/schema.py::SchemaMeta.get_declared_fields",
+        "src/marshmallow/fields.py::Nested",
+        "src/marshmallow/schema.py::Schema.Meta"
+      ],
+      "seconds": 2.862740400247276
+    },
+    {
+      "id": "e08",
+      "type": "english",
+      "query": "serialize only one field of a nested schema instead of the whole object",
+      "mode": "rerank",
+      "rank": 2,
+      "top_ids": [
+        "src/marshmallow/fields.py::Nested._serialize",
+        "src/marshmallow/fields.py::Pluck",
+        "tests/test_serialization.py::test_nested_field_many_serializing_generator",
+        "src/marshmallow/schema.py::Schema._normalize_nested_options",
+        "src/marshmallow/fields.py::Nested.schema"
+      ],
+      "seconds": 2.635836400091648
+    },
+    {
+      "id": "e09",
+      "type": "english",
+      "query": "collect validation errors from several fields into one dictionary",
+      "mode": "rerank",
+      "rank": null,
+      "top_ids": [
+        "src/marshmallow/fields.py::Field.make_error",
+        "src/marshmallow/schema.py::Schema.validate",
+        "tests/test_schema.py::TestFieldValidation.test_errors_are_cleared_after_loading_collection",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_skip_on_field_errors",
+        "tests/test_deserialization.py::TestSchemaDeserialization.test_validation_errors_are_stored"
+      ],
+      "seconds": 3.2238472998142242
+    },
+    {
+      "id": "e10",
+      "type": "english",
+      "query": "decorator that marks a method as a schema-level validator",
+      "mode": "rerank",
+      "rank": 1,
+      "top_ids": [
+        "src/marshmallow/decorators.py::validates_schema",
+        "src/marshmallow/decorators.py::<module>",
+        "src/marshmallow/decorators.py::validates",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_validator_nested_many_pass_original_and_pass_collection",
+        "tests/test_decorators.py::TestValidatesSchemaDecorator.test_decorated_validators"
+      ],
+      "seconds": 2.899861699901521
+    }
+  ]
+}

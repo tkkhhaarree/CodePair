@@ -182,6 +182,25 @@ git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunk
 marshmallow: 1179 chunks from 37 files (692 methods, 269 functions, 181 classes, 37 modules),
 median 9 lines.
 
+### M3 retrieval eval (step 5, `evals/run_retrieval_eval.py`)
+
+30 hand-labelled queries (`evals/retrieval/queries.json`), 10 of each type: **name** (a name from a
+diff), **code** (a line that calls something; needed = its definition), **english** (what the M4
+agent may type). Hit = a needed chunk in the top 5. Report: `docs/eval/retrieval_2026-12-02_m3-step5.md`.
+
+| Mode | name | code | english | all | mean rank of hits | s/query |
+|---|---|---|---|---|---|---|
+| keyword | 9/10 | 6/10 | 5/10 | 67% | 2.6 | 0.01 |
+| vector | 9/10 | 9/10 | 8/10 | 87% | 1.8 | 0.17 |
+| hybrid | **10/10** | **10/10** | 7/10 | 90% | **1.5** | 0.17 |
+| hybrid + MiniLM | **10/10** | 9/10 | **9/10** | **93%** | 1.6 | 2.70 |
+
+- Hybrid beats either search alone, and is perfect on the two query types reviews will send
+  (name, code). The reranker only helps english queries (2 misses rescued) and loses one code
+  query, at ~16x the time. One query = 3.3 points, so hybrid vs rerank (27 vs 28) is a tie.
+- Test files crowd the top 5 for english queries (e01: 4 of 5 hits were tests).
+- Caveats: one repo, 30 queries, labels and queries written by us (may flatter the method).
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**

@@ -613,8 +613,29 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   it" filter; search ranks tests that repeat a name above its definition.
 - **Fix = lookups for names** (definition by `qualname`, usages by whole word), hybrid only for
   the changed code: 6/6. Filters alone gave 2-3/6, so the lookups did most of the work.
+- **Comments and docstrings are part of a chunk's text**, so they affect every search except the
+  definition lookup (`qualname` comes from the syntax tree):
+  - keyword + vector: docstrings help English queries (they *describe* the code in words); a
+    comment that mentions a name boosts that chunk; an outdated comment misleads;
+  - usage lookup: `# see register()` counts as a "usage" (so do strings). Fixable later by
+    matching only real code nodes with tree-sitter;
+  - query side: changed comment lines feed the changed-code query and the name list.
+  - Attack angle (M7): a PR's comments shape the *queries*, so they can steer which code is
+    fetched; the fetched code itself comes from the index (the repo before the PR).
 - **Overfitting warning:** fixes designed while looking at the same 6 PRs score themselves well.
   Judge them on data they weren't tuned on (the review eval, new PRs).
+
+### What RAG changed in the review (step 6b)
+
+- **Recall 10/11 -> 11/11**: the only gain is pr_23, the one bug that needs an obscure rule the
+  model doesn't remember. The other cross-file bugs were caught from memory even without context.
+  So a public repo **hides most of RAG's value**; the gain shows where memory runs out.
+- **Context is not free:** ~285 extra lines = ~2.3x cost per PR, and 2 more speculative comments
+  (precision 94% -> 88%, maybe noise). More context gives the model more to "wonder about".
+- **Measure the parts, then the whole:** the context check (did the needed chunk reach the
+  prompt?) showed retrieval worked (6/6) before spending money on the LLM eval; the review eval
+  then showed whether the reviewer used it.
+- **First-call latency** is model loading, not search: load models once per process.
 
 ## Where the ground truth lives (eval data)
 

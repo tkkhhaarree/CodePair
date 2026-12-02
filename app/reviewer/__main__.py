@@ -1,5 +1,10 @@
-"""CLI: python -m app.reviewer evals/prs/pr_01.diff"""
+"""Review one PR from the command line.
 
+python -m app.reviewer evals/prs/pr_01.diff                     (diff only)
+python -m app.reviewer evals/prs/pr_23.diff --repo marshmallow  (+ related code)
+"""
+
+import argparse
 import sys
 import textwrap
 
@@ -15,21 +20,32 @@ def indent(text: str) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: python -m app.reviewer <path/to/pr.diff>")
-        return 2
+    parser = argparse.ArgumentParser(description="Review one PR diff.")
+    parser.add_argument("diff", help="path to the .diff file (title/description from the .json)")
+    parser.add_argument("--repo", help="indexed repo to add related code from, e.g. marshmallow")
+    args = parser.parse_args()
 
-    pr = load_pr(sys.argv[1])
+    pr = load_pr(args.diff)
     print(f"PR: {pr.title or '(no title)'}\n")
 
     try:
-        out = review_diff(pr.diff, pr.title, pr.description)
+        out = review_diff(pr.diff, pr.title, pr.description, repo=args.repo)
     except PatchError as e:
         print(f"The diff does not apply to the base branch:\n{e}")
         return 1
     except LLMError as e:
         print(f"Review failed: {e}  (cost so far: ${e.log.cost_usd or 0:.4f})")
         return 1
+
+    if out.context is not None:
+        lines = sum(len(c.text.splitlines()) for c in out.context.chunks)
+        print(
+            f"Related code ({len(out.context.chunks)} chunks, {lines} lines, "
+            f"{out.context_seconds:.1f}s):"
+        )
+        for c in out.context.chunks:
+            print(f"  {c.path}:{c.start_line}-{c.end_line}  {c.qualname}")
+        print()
 
     print("Summary:")
     print(indent(out.summary))

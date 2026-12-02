@@ -6,7 +6,10 @@ Kept up to date after every milestone. Concept explanations for learning live in
 (`evals/tasks/`) is still to build, before M5.
 M1 done: `python -m app.reviewer evals/prs/pr_01.diff` prints filtered review comments with cost.
 M2 done: official baseline `docs/eval/review_2026-11-29_m1-baseline-v2.md` - recall 10/11,
-precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR. Next: M3 (RAG).
+precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR.
+M3 done: related code from the indexed repo (`--repo marshmallow`) -
+`docs/eval/review_2026-12-03_m3-rag.md`: recall 11/11 (the baseline's one miss, pr_23, now caught),
+precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. Next: M4 (reviewer agent with tools).
 
 ---
 
@@ -45,7 +48,7 @@ proofs/ (test + fix: proof)  |     reviewer/review.py  review_diff()  <------- r
                                                                                   |
                                                                     metrics.py -> docs/eval/ report
 
-RAG (M3, being built)
+RAG (M3)
 marshmallow repo -> index/chunk.py (+ languages.py) -> index/embed.py -> index/store.py (Postgres, via db.py)
                     split into functions/classes       one vector       chunks + full-text index
                                                        per chunk        + embedding column
@@ -129,7 +132,7 @@ What it shows:
   improvement, which is why vague descriptions and three hard cross-file PRs (found by mutation
   testing) were added.
 
-### M3 RAG: the whole picture (in progress)
+### M3 RAG: the whole picture
 
 ```
 ONCE PER REPO (index)                          EVERY REVIEW (retrieve)
@@ -160,7 +163,7 @@ repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed c
 - The same search is reused later: as the `search_code` tool for the reviewer agent (M4) and the
   developer agent (M5), and in the MCP server (M10). Step 5 measures it on its own (recall@5).
 
-### M3 indexing (in progress)
+### M3 indexing
 
 ```
 git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunks:
@@ -206,6 +209,37 @@ agent may type). Hit = a needed chunk in the top 5. Report: `docs/eval/retrieval
   query, at ~16x the time. One query = 3.3 points, so hybrid vs rerank (27 vs 28) is a tie.
 - Test files crowd the top 5 for english queries (e01: 4 of 5 hits were tests).
 - Caveats: one repo, 30 queries, labels and queries written by us (may flatter the method).
+
+### M3 result: review with related code vs diff only (step 6b)
+
+Same 13 PRs, same reviewer (Sonnet 5.5, effort medium) and judge. Baseline:
+`review_2026-11-29_m1-baseline-v2.md` (+ pr_23 re-run). With RAG: `review_2026-12-03_m3-rag.md`.
+
+| Metric | Diff only (M2) | + related code (M3) |
+|---|---|---|
+| Bug recall | 10/11 | **11/11** |
+| ...bugs needing other files | 5/6 | **6/6** |
+| ...bugs visible in the diff | 5/5 | 5/5 |
+| Precision | 15/16 (94%) | 15/17 (88%) |
+| False alarms on clean PRs | 0 on 2 | 0 on 2 |
+| Reviewer cost per PR (mean) | $0.009 | $0.021 (~2.3x: ~285 extra lines of input) |
+| Latency per PR, whole pipeline (mean / p95) | 5.0 s / 7.0 s | 8.5 s / 27.8 s |
+| ...of which the LLM call (mean) | 4.4 s | 5.2 s |
+
+What it shows:
+- **The one bug the baseline missed is now caught.** pr_23 needs an obscure rule inside
+  `class_registry.register`; the definition lookup put that function first in the context, and the
+  reviewer named the rule. The needed chunk reached the prompt in 6/6 labelled PRs.
+- **The other 5 cross-file bugs were already caught without context**: the model knows public
+  marshmallow from training (contamination). On a private repo the gain should be larger; this
+  set can't show it.
+- **Precision dipped by 2 comments** (pr_04, pr_13): both minor "what if" nitpicks the judge
+  rejected. At this size that is within run-to-run noise, but worth watching: more context can
+  invite more speculative comments.
+- **Cost is the real price**: ~2.3x per PR. Latency p95 (27.8 s) is the first PR loading the
+  embedding model; later PRs spend ~1-2 s on context. A long-running worker (M8) loads it once.
+- Caveats: 11 bugs (1 bug = 9 points), one run per setup (LLM output varies), and the judge
+  sees only the diff, not the related code.
 
 ## Key design decisions and trade-offs
 
@@ -341,7 +375,9 @@ lookups match the word, not real calls (a same-named method elsewhere also match
 | LLM repeats a lint finding | Prompt says no lint comments; post-filter drops same-line same-topic repeats |
 | LLM output cut off / refused / invalid | `LLMError` with reason; the call is still logged with its cost |
 | Diff doesn't fit the base | `PatchError` from `git apply`; the CLI prints a clear message, no LLM call is made |
-| Reviewer guesses about code it can't see (false alarm) | Known M1 limit (diff-only context); RAG in M3 and tools in M4 let it check |
+| Reviewer guesses about code it can't see (false alarm) | M1 limit (diff only). M3 adds up to 300 lines of related code; M4 tools let it look things up |
+| Related code is irrelevant or crowds the prompt | Fixed 300-line budget; system prompt says it may be irrelevant and must not be commented on; post-filter drops comments outside the diff |
+| Embedding model load makes the first review slow (~25 s) | Loaded once per process (`@cache`); the M8 worker keeps it loaded |
 | Model already knows the public target repo (contamination) | Measured with a memory probe: famous internals are remembered, obscure ones are fuzzy. Flagged as an eval caveat; scores are optimistic vs private code, and the RAG gain will look smaller |
 | Judge is wrong | Judge sees the bug label and the diff excerpt, gives its reason first; reasons are saved in the report to spot-check |
 | Test set too small or too easy (100% recall on 6, then 10 PRs) | Added clean PRs, vague descriptions and hard cross-file PRs found by mutation testing; baseline now 10/11 |

@@ -10,7 +10,11 @@
       "line": 33,
       "category": "behaviour-change",
       "description": "The new check only accepts Sequence or Set types, so plain iterables that used to count as collections are now rejected: generators, map()/filter() iterators, and ORM query results (Django QuerySet, SQLAlchemy results) that are iterable but not Sequences. Callers in other files rely on the broad meaning: fields.List._deserialize (src/marshmallow/fields.py line 771) now raises 'Not a valid list.' when loading a generator or queryset, and Schema.__init__ (src/marshmallow/schema.py line 420) raises StringNotCollectionError for only=<iterable>. Both worked before. Fix: keep the duck-typed check (iterable, not a string, not a Mapping).",
-      "needs_other_files": true
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/fields.py::List._deserialize",
+        "src/marshmallow/schema.py::Schema.__init__"
+      ]
     }
   ],
   "related_files": [

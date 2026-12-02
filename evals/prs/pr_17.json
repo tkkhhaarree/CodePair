@@ -10,7 +10,10 @@
       "line": 99,
       "category": "risky-change",
       "description": "Removing the 'multiple classes' error makes string references ambiguous. fields.Nested resolves a schema given by name through class_registry.get_class (src/marshmallow/fields.py line 593). When two modules define a schema with the same class name, Nested('Name') used to fail loudly and tell the user to use the module-qualified path; now it silently nests whichever schema happened to be imported first, so data is dumped/loaded with the wrong schema and the choice depends on import order. Fix: keep raising RegistryError for duplicate names when all=False.",
-      "needs_other_files": true
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/fields.py::Nested.schema"
+      ]
     }
   ],
   "related_files": [

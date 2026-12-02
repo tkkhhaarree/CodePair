@@ -81,6 +81,10 @@ Python has no per-project packages by default, so without a venv everything inst
   (like a plain object you `Object.freeze`). Pydantic models are for data that needs validation.
 - **`@cache`** (functools) remembers a function's result per argument: build something once, reuse it.
 - **`Counter`** counts things: `Counter(c.kind for c in chunks)` -> `{"method": 692, ...}`.
+- **Naming:** `snake_case` for functions/variables, `PascalCase` for classes, `UPPER_CASE` for
+  constants (PEP 8, the community style; ruff can check it). A **leading underscore**
+  (`_python_grammar`) = "private to this module, don't import it from outside": a convention
+  only, Python doesn't block it (like a non-exported function in a JS module, but by habit).
 
 ## Docker
 
@@ -384,7 +388,13 @@ log usage -> check `stop_reason` -> validate with Pydantic.
     when stored: `'The cat sat on the mat'` -> `'cat':2 'mat':6 'sat':3` (common words dropped,
     words reduced to their stem, numbers = positions).
   - **`GENERATED ALWAYS AS (...) STORED`**: Postgres fills that column itself on every insert.
-  - **GIN index** on it = fast word lookup (like a Mongo text index).
+  - **GIN index** on it = fast word lookup (like a Mongo text index). It is an **inverted
+    index**: the rows store chunk -> words, the GIN index stores the flip, word -> list of chunk
+    ids (like the index at the back of a book). A search for `regist | valu` reads two lists
+    and combines them, instead of opening every row. `ts_rank` then scores only those matches.
+    Postgres builds it and keeps it in sync on every insert/update/delete by itself; we only
+    wrote `CREATE INDEX` once. Cost: extra disk space and slightly slower writes, in exchange
+    for fast reads (true of every database index).
   - **`to_tsquery('english', 'cats | running')`** turns the *search* into a query, every time:
     -> `'cat' | 'run'`. Arg 1 = language config (stemming rules + common-word list): **must be the
     same as the stored column's**, or the two sides stem differently and never match. Arg 2 =
@@ -480,6 +490,11 @@ log usage -> check `stop_reason` -> validate with Pydantic.
     `Mapping._bind_to_schema` and bind-related code. Overlapping but different.
 - Each finds things the other misses, so step 4 merges them (**hybrid**); step 5 measures whether
   keyword really adds anything.
+- **Search vs lookup (step 6):** search *ranks* chunks by how well they match (keyword, vector,
+  or both = hybrid), so a test that mentions `register` 5 times can beat the definition. A
+  **lookup** is a plain SQL filter with no ranking guesswork: "the chunk whose name is
+  `register`" (definition) or "chunks whose code contains the word `register`" (usages). When
+  we know the exact name, look it up; when we only have code and want similar *meaning*, search.
 
 ### Picking context for a review
 
@@ -586,6 +601,20 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **Small test sets:** 1 query = 3.3 points at n = 30, so 27 vs 28 is noise; only big gaps count.
 - **Reading the misses beats staring at the total:** some "misses" are vague queries or narrow
   labels (`super()._bind_to_schema` could mean any parent class), not search failures.
+
+### Building the review context: what the first check taught (step 6)
+
+- **Good search scores didn't carry over.** Hybrid was 10/10 on name queries in step 5, yet as
+  planned (hybrid for every query) only 2 of 6 cross-file PRs got their needed chunk. Step 5 asked
+  "is it in the top 5?"; step 6 needs "is it the *one* chunk that wins a slot?", and real diffs
+  bring noise the hand-written queries didn't have.
+- **Three causes, found by reading the misses:** the PR's own test files add fake names
+  (`MySchema`); common names (`get`, `load`, `Schema`, 38-382 chunks each) pass the "repo defines
+  it" filter; search ranks tests that repeat a name above its definition.
+- **Fix = lookups for names** (definition by `qualname`, usages by whole word), hybrid only for
+  the changed code: 6/6. Filters alone gave 2-3/6, so the lookups did most of the work.
+- **Overfitting warning:** fixes designed while looking at the same 6 PRs score themselves well.
+  Judge them on data they weren't tuned on (the review eval, new PRs).
 
 ## Where the ground truth lives (eval data)
 

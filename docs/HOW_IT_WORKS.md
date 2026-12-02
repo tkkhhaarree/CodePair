@@ -141,17 +141,22 @@ repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed c
 
 - Index once, search many times: a repo is chunked and embedded once (minutes); each review then
   only embeds its few queries (milliseconds). Re-index when the repo changes.
-- Example (pr_23): the diff adds `register=True` to `from_dict` -> query about from_dict /
-  registering schemas -> retrieves `class_registry.register` -> the reviewer sees the
+- Example (pr_23): the diff adds a `register(...)` call to `from_dict` -> definition lookup for
+  `register` -> retrieves `class_registry.register` -> the reviewer sees the
   "same name, same module is skipped" rule it was missing.
-- Planned per-review flow (details settled in steps 4-6):
-  1. diff -> changed lines -> the chunks (functions) they fall in (line ranges);
-  2. queries: names used/defined in the change -> keyword search; the changed code -> vector search
-     (both run, not one after the other);
-  3. merge both result lists (hybrid), drop the changed functions themselves (already in the diff);
-  4. rerank the ~20-50 candidates with the cross-encoder, keep the top ~5 within a size budget;
-  5. prompt = title + description + ruff findings + numbered diff + `<related_code>` blocks (each
-     with path and line numbers, marked as untrusted data, "for context only: comment on the diff").
+- Per-review flow (step 6, `app/retrieve/context.py`, plain code, no LLM):
+  1. diff -> source files only (the PR's own test files and unknown languages are skipped: noise);
+  2. changed lines (OLD line numbers: the index holds the code before the PR) -> the smallest
+     chunk containing each one = the changed functions;
+  3. names on the changed lines, minus keywords/built-ins, kept if the repo defines them and they
+     aren't too common (more than 2.5% of chunks, floor 30: `get`, `load`, `Schema`);
+  4. queries, each run its own way: a name the change **uses** -> its definition (SQL lookup on
+     `qualname`); a changed function's **own name** -> its usages (SQL, whole word in the code,
+     source before tests); the **changed code** -> hybrid search (keyword + vector, RRF);
+  5. pick within 300 lines, skipping the changed chunks: each query's best first ("slots"), then
+     fill by RRF over all lists;
+  6. (step 6b) prompt = title + description + ruff findings + numbered diff + `<related_code>`
+     blocks (path and line numbers, marked as untrusted data, "for context only").
 - The same search is reused later: as the `search_code` tool for the reviewer agent (M4) and the
   developer agent (M5), and in the MCP server (M10). Step 5 measures it on its own (recall@5).
 
@@ -177,6 +182,7 @@ git ls-files -> each file -> language entry? -- yes -> tree-sitter tree -> chunk
 | `app/retrieve/hybrid.py` | `rrf_merge(lists)` -> one list, each chunk once, scored by reciprocal rank fusion |
 | `app/retrieve/rerank.py` | `rerank(query, hits, k)`: cross-encoder (`RERANKER_MODEL` in `.env`) rescores every candidate, keeps top k |
 | `app/retrieve/search.py` | `search(conn, repo, query, k, mode)`, modes `keyword` / `vector` / `hybrid` / `rerank` (default). CLI: `python -m app.retrieve "query" --mode hybrid` |
+| `app/retrieve/context.py` | `build_context(conn, repo, diff)` -> `Context` (related chunks, changed chunks, queries): the per-review flow above. Check: `python -m evals.run_context_check` |
 | `app/retrieve/vector.py` | `vector_search(conn, repo, query, k)` -> top-k `SearchHit` by cosine similarity (`1 - (embedding <=> query)`), via the HNSW index. CLI: `python -m app.retrieve "query" --mode vector` |
 
 marshmallow: 1179 chunks from 37 files (692 methods, 269 functions, 181 classes, 37 modules),
@@ -309,6 +315,19 @@ reranker: `ms-marco-MiniLM-L6-v2` (22M, web-trained, ~2-4 s per query on CPU) ov
 slightly more accurate (14/14 vs 13/14 on an easy test), but too slow for live reviews. Planned
 for M8: "quick review" (MiniLM) vs "deep review" (GTE) choice in the playground. Step 5 measures
 whether either reranker beats plain hybrid at all.
+
+**22. Related code for a review: exact lookups for names, hybrid search for the code.** (M3)
+Reviews use hybrid without the reranker (step 5: a tie on the name and code queries reviews
+send, at 1/16 of the time); the reranker stays for english queries (M4 `search_code`, M8 "deep
+review"). Names from the diff are **looked up**, not searched: search ranks by shared words, so a
+test that repeats `register` beat its definition, and `set_value`'s needed caller came 8th.
+Measured on the 6 cross-file PRs (does a needed chunk reach the prompt?): hybrid for every
+query 2/6; + skipping test files and common names 2-3/6; + lookups for names **6/6**.
+Picking: "slots" (each query's best first, then RRF) over plain RRF, because RRF rewards
+agreement and outvotes a query that is the only one finding its chunk. Caveat: the fixes were
+designed while looking at those same 6 PRs; the review eval is the real test. Trade-off:
+lookups match the word, not real calls (a same-named method elsewhere also matches); M4's
+`find_usages` can be smarter.
 
 ## Failure modes and how they are handled
 

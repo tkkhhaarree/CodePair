@@ -52,9 +52,6 @@ def format_related(chunk: CodeChunk) -> str:
        10 | def register(name, cls):
        11 |     _registry[name] = cls
     </related_code>
-
-    TODO (you): number each line of chunk.text (5 wide, right-aligned, then " | "), and wrap the
-    lines in the opening and closing tags shown above.
     """
     path = chunk.path
     start_line = chunk.start_line

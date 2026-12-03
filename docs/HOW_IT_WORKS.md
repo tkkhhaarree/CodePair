@@ -241,6 +241,33 @@ What it shows:
 - Caveats: 11 bugs (1 bug = 9 points), one run per setup (LLM output varies), and the judge
   sees only the diff, not the related code.
 
+### Re-run on the full 22-PR set (2026-12-03)
+
+Reports: `review_2026-12-03_m2-diff-only-22.md`, `review_2026-12-03_m3-rag-22.md` (one run each).
+
+| Metric | Diff only | + related code |
+|---|---|---|
+| Bug recall | 14/17 | 14/17 |
+| ...bugs needing other files | 9/12 | 9/12 |
+| Precision | 19/26 (73%) | **20/24 (83%)** |
+| Real false alarms on 5 clean PRs | 1 | **0** |
+| Reviewer cost per PR (mean) | $0.010 | $0.022 |
+| Latency per PR, whole pipeline (mean) | 5.7 s | 7.6 s |
+
+- **Same recall, different bugs.** RAG caught pr_23 and pr_26 (needed code was in the prompt);
+  diff only caught pr_24 and pr_29 (RAG argued a wrong mechanism on pr_24, and called pr_29 clean
+  although the needed chunk was there). Single runs swing by a few bugs: that is noise, not signal.
+- **Two "misses" are scoring artefacts:** pr_25 (diff only) and pr_27 (RAG) have comments that
+  describe the planted bug but sit more than 3 lines from the single labelled line. Counting
+  them, both modes found 15/17. A future fix: label a bug with a line range.
+- **Main lesson: the model knows public marshmallow.** It catches most "hidden" cross-file bugs from
+  memory in every mode, so this repo can't show what retrieval or an agent adds to recall. What RAG
+  does show is a more careful reviewer (higher precision, no false alarms), at ~2x the cost.
+- **Data mistake found:** pr_c4's docstring claims invalid UTF-8 always becomes a validation error,
+  which is untrue on the dump path; RAG flagged it and the judge agreed. To fix in the PR.
+- **Next time:** a small, little-known repo (where memory can't help) is the honest way to measure
+  RAG and agents. Evals now run on a small subset with a cheaper judge to keep cost down.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**

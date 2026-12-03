@@ -649,6 +649,12 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   prompt?) showed retrieval worked (6/6) before spending money on the LLM eval; the review eval
   then showed whether the reviewer used it.
 - **First-call latency** is model loading, not search: load models once per process.
+- **On 22 PRs (one run each), recall tied (14/17 vs 14/17) but on different bugs.** Single LLM
+  runs swing by a few items; differences that small are noise. Compare modes over repeated runs,
+  or on data where the gap is large.
+- **Contamination decides what an eval can show:** a famous public repo lets the model answer
+  from memory, so retrieval/agents can't prove their worth there. Use little-known code to
+  measure context; use a small subset + cheap judge to keep eval cost sane.
 
 ## Where the ground truth lives (eval data)
 

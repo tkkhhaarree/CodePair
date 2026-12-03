@@ -656,6 +656,56 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   from memory, so retrieval/agents can't prove their worth there. Use little-known code to
   measure context; use a small subset + cheap judge to keep eval cost sane.
 
+## Agents (M4)
+
+### How an agent "calls a tool" (tool use)
+
+- **Tools are plain Python functions** (`app/tools/repo.py`). The model never runs code; it only
+  *asks* for a call, and our code runs it.
+- One round: (1) we send the conversation **plus tool definitions** (name, description, a JSON
+  Schema of the arguments); (2) the model replies either with text or with a `tool_use` block,
+  e.g. `{"name": "find_definition", "input": {"name": "__deepcopy__"}}`, and `stop_reason:
+  "tool_use"`; (3) our code calls the matching function and sends the output back as a
+  `tool_result` message; (4) repeat until the model stops asking (or a limit hits).
+- **How it chooses:** it is trained to read the descriptions and decide what would help, like a
+  person choosing which search to run. So the **descriptions are prompts**: say what each tool
+  returns, which code version it shows, and when to use it. Vague descriptions = wrong tools.
+- The model can ask for several tools in one turn; we run them all and return all results.
+- Ending: we add a `submit_review` tool whose arguments are the final `ReviewResult`; calling it
+  ends the loop and gives a validated, structured answer.
+
+### Prompt caching (why agent loops stay affordable)
+
+- The API is stateless: every loop step re-sends the whole conversation, so step 6 pays again
+  for steps 1-5. **Prompt caching** lets Anthropic keep the processed start of a prompt for a
+  while; a later request that begins with **exactly the same bytes** reads it from cache.
+- Price (Sonnet 5.5): a cache **read** costs 0.05x the normal input price; writing it once costs
+  1.25x (5-minute lifetime, refreshed by each read). Two requests already break even.
+- It is a **prefix match**: order is tools -> system -> messages, and one changed byte (a
+  timestamp in the system prompt, tools in a different order) invalidates everything after it.
+  An agent loop fits perfectly: each step only *appends* to the conversation.
+- Turned on with a `cache_control` marker on a content block (or a top-level field that places
+  it automatically). `usage` reports `cache_creation_input_tokens` / `cache_read_input_tokens`;
+  cost logging must count those at their own prices.
+
+### LangChain vs LangGraph
+
+- **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider
+  (`ChatAnthropic`, `ChatOpenAI`), prompt templates, document loaders, vector-store adapters,
+  tool definitions. Like a large npm utility library: convenient, but it hides what happens.
+- **LangGraph** = a small library (from the same company) for the **control flow** of an agent:
+  you draw it as a graph. **State** = one shared object (messages, step count); **nodes** = plain
+  functions that take the state and return updates; **edges** = which node runs next, including
+  **conditional edges** ("if the model asked for a tool go to `tools`, else end"). Loops are
+  allowed, which is what an agent needs. Like a state machine (XState), or Express middleware
+  that can jump back.
+- **They are separate:** LangGraph nodes can call any code, e.g. our own `app/llm/` wrapper and
+  the plain `anthropic` SDK. We use LangGraph for the loop and skip LangChain's model wrappers,
+  so cost logging and provider swapping stay in one module.
+- Why a graph library at all (vs a `while` loop): named steps, built-in step limits, saving and
+  resuming state, streaming each step (for the M8 UI), tracing per node, and the M6 parent graph
+  (developer <-> reviewer) is just a bigger graph of the same pieces.
+
 ## Where the ground truth lives (eval data)
 
 - **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,

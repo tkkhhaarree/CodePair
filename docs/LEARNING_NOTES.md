@@ -658,6 +658,17 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 
 ## Agents (M4)
 
+### What the M4 agent is
+
+- M1: one call, sees the diff. M3: one call, sees the diff + related code that *our code* picked.
+  M4: **many calls in a loop**, and the model picks what to look up with tools, so it can find
+  things no rule would (pr_24's `Field.__deepcopy__` is never named in the diff).
+- **Each LLM call asks the same question: "given everything so far, what next?"** The answer is
+  tool requests or the final review (`submit_review`).
+- **The API has no memory:** each call re-sends the whole conversation. "Memory" is the growing
+  `messages` list in the graph state. So cost grows per step (hence step/size limits and
+  prompt caching) and a very long loop could outgrow the context window.
+
 ### How an agent "calls a tool" (tool use)
 
 - **Tools are plain Python functions** (`app/tools/repo.py`). The model never runs code; it only
@@ -671,6 +682,15 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   person choosing which search to run. So the **descriptions are prompts**: say what each tool
   returns, which code version it shows, and when to use it. Vague descriptions = wrong tools.
 - The model can ask for several tools in one turn; we run them all and return all results.
+- **Two views of the code:** `read_file` shows the PR's version (base + diff, rebuilt in a temp
+  folder); `find_*` / `search_code` show the index = code *before* the PR. Each result's header
+  says which, so the agent doesn't mix up line numbers (comments must use NEW line numbers) and
+  can reason "callers were written for the old signature".
+- **Tool results are capped** (6 chunks / 200 lines, with "N more not shown; narrow the query"),
+  so one call can't flood the prompt, and the agent learns to ask more precisely.
+- **Tool arguments are untrusted input:** the LLM chooses them after reading untrusted PR text, so
+  `read_file` refuses paths outside the repo (`../../.env`) and names must be identifiers. Bad
+  input returns a short message instead of raising, so the agent can correct itself.
 - Ending: we add a `submit_review` tool whose arguments are the final `ReviewResult`; calling it
   ends the loop and gives a validated, structured answer.
 
@@ -705,6 +725,12 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - Why a graph library at all (vs a `while` loop): named steps, built-in step limits, saving and
   resuming state, streaming each step (for the M8 UI), tracing per node, and the M6 parent graph
   (developer <-> reviewer) is just a bigger graph of the same pieces.
+
+- **Who does what in the loop:** Claude decides *which* tool and arguments (or that it's done);
+  our code inside the nodes does the work (`agent` node = one LLM call through `app/llm/`,
+  appends the reply; `tools` node = runs the requested Python functions, appends results);
+  LangGraph carries the state between nodes and follows the edges (our rule: tools requested ->
+  `tools`, `submit_review` or a limit -> END). No real "waiting": each node is a normal call.
 
 ## Where the ground truth lives (eval data)
 

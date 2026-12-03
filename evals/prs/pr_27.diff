@@ -1,0 +1,115 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index f68da9d2..a5db1656 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -220,6 +220,7 @@ class SchemaOpts:
+         self.unknown = getattr(meta, "unknown", RAISE)
+         self.register = getattr(meta, "register", True)
+         self.many = getattr(meta, "many", False)
++        self.key_transform = getattr(meta, "key_transform", None)
+ 
+ 
+ class Schema(metaclass=SchemaMeta):
+@@ -398,6 +399,10 @@ class Schema(metaclass=SchemaMeta):
+         """Whether to exclude, include, or raise an error for unknown fields in the data.
+         Use `EXCLUDE`, `INCLUDE` or `RAISE`.
+         """
++        key_transform: typing.ClassVar[typing.Callable[[str], str] | None]
++        """Function applied to field names to get the keys of the serialized data,
++        e.g. ``lambda name: name.upper()``, for fields without a ``data_key``.
++        """
+         register: typing.ClassVar[bool]
+         """Whether to register the `Schema <marshmallow.Schema>` with marshmallow's internal
+         class registry. Must be `True` if you intend to refer to this `Schema <marshmallow.Schema>`
+@@ -505,6 +510,15 @@ class Schema(metaclass=SchemaMeta):
+         """
+         return get_value(obj, attr, default)
+ 
++    def _data_key(self, field_name: str, field_obj: Field) -> str:
++        """Key of a field in the serialized data: ``data_key`` if set, else the field
++        name, passed through ``Meta.key_transform`` if there is one."""
++        if field_obj.data_key is not None:
++            return field_obj.data_key
++        if self.opts.key_transform is not None:
++            return self.opts.key_transform(field_name)
++        return field_name
++
+     ##### Serialization/Deserialization API #####
+ 
+     @staticmethod
+@@ -541,8 +555,7 @@ class Schema(metaclass=SchemaMeta):
+             value = field_obj.serialize(attr_name, obj, accessor=self.get_attribute)
+             if value is missing:
+                 continue
+-            key = field_obj.data_key if field_obj.data_key is not None else attr_name
+-            ret[key] = value
++            ret[self._data_key(attr_name, field_obj)] = value
+         return ret
+ 
+     def dump(self, obj: typing.Any, *, many: bool | None = None):
+@@ -645,9 +658,7 @@ class Schema(metaclass=SchemaMeta):
+         else:
+             partial_is_collection = is_collection(partial)
+             for attr_name, field_obj in self.load_fields.items():
+-                field_name = (
+-                    field_obj.data_key if field_obj.data_key is not None else attr_name
+-                )
++                field_name = self._data_key(attr_name, field_obj)
+                 raw_value = data.get(field_name, missing)
+                 if raw_value is missing:
+                     # Ignore missing field if we're allowed to.
+@@ -689,7 +700,7 @@ class Schema(metaclass=SchemaMeta):
+                     set_value(ret_d, key, value)
+             if unknown != EXCLUDE:
+                 fields = {
+-                    field_obj.data_key if field_obj.data_key is not None else field_name
++                    self._data_key(field_name, field_obj)
+                     for field_name, field_obj in self.load_fields.items()
+                 }
+                 for key in set(data) - fields:
+diff --git a/tests/test_schema.py b/tests/test_schema.py
+index e68a6080..4e4fbaa4 100644
+--- a/tests/test_schema.py
++++ b/tests/test_schema.py
+@@ -2549,3 +2549,41 @@ def test_set_dict_class(dict_cls):
+     result = MySchema().dump({"foo": "bar"})
+     assert result == {"foo": "bar"}
+     assert isinstance(result, dict_cls)
++
++
++def _camel(name: str) -> str:
++    first, *rest = name.split("_")
++    return first + "".join(part.title() for part in rest)
++
++
++class TestMetaKeyTransform:
++    class UserSchema(Schema):
++        class Meta:
++            key_transform = staticmethod(_camel)
++
++        first_name = fields.Str(required=True)
++        last_login = fields.Int()
++        email = fields.Str(data_key="EMAIL")
++
++    def test_dump_uses_transformed_keys(self):
++        dumped = self.UserSchema().dump(
++            {"first_name": "Ada", "last_login": 5, "email": "a@b.c"}
++        )
++        assert dumped == {"firstName": "Ada", "lastLogin": 5, "EMAIL": "a@b.c"}
++
++    def test_load_reads_transformed_keys(self):
++        loaded = self.UserSchema().load({"firstName": "Ada", "lastLogin": 5})
++        assert loaded == {"first_name": "Ada", "last_login": 5}
++
++    def test_untransformed_keys_are_unknown(self):
++        with pytest.raises(ValidationError) as excinfo:
++            self.UserSchema().load({"firstName": "Ada", "last_login": 5})
++        assert excinfo.value.messages == {"last_login": ["Unknown field."]}
++
++    def test_field_errors_use_transformed_keys(self):
++        with pytest.raises(ValidationError) as excinfo:
++            self.UserSchema().load({"lastLogin": "never"})
++        assert excinfo.value.messages == {
++            "firstName": ["Missing data for required field."],
++            "lastLogin": ["Not a valid integer."],
++        }

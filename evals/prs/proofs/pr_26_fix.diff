@@ -1,0 +1,17 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index 17b73aa9..813a8e0a 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -874,6 +874,12 @@ class Schema(metaclass=SchemaMeta):
+         unknown = self.unknown if unknown is None else unknown
+         if partial is None:
+             partial = self.partial
++        # A one-shot iterable (generator) would be consumed by _deserialize, but the
++        # raw data is used again below (validators, pass_original): read it once.
++        if many and is_iterable_but_not_string(data) and not isinstance(
++            data, (Sequence, Mapping)
++        ):
++            data = list(data)
+         # Run preprocessors
+         if self._hooks[PRE_LOAD]:
+             try:

@@ -625,6 +625,19 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **Overfitting warning:** fixes designed while looking at the same 6 PRs score themselves well.
   Judge them on data they weren't tuned on (the review eval, new PRs).
 
+### Growing the review set without rigging it (before M4)
+
+- **Selection bias:** keeping only PRs the diff-only reviewer misses would make RAG/agents look
+  better by construction. So PRs were chosen by fixed rules (cross-file, suite passes, no hints),
+  never by running a reviewer.
+- **A good test suite kills most planted bugs:** 16 of 19 one-line mutations of marshmallow
+  internals were caught by its own tests. Bugs that survive live in **new features** whose new
+  code misses an old hidden rule (shallow field copies, `partial=[]` passed to every field...).
+- **The overfitting warning came true:** the context picker, tuned on the first 6 cross-file PRs
+  (6/6), got the needed chunk for 3 of the 6 new ones (9/12 overall). Exact-name lookups can't
+  find a rule like "`Field.__deepcopy__` is shallow" when the diff never names it; that's a job
+  for an agent that reasons about what to look up (M4).
+
 ### What RAG changed in the review (step 6b)
 
 - **Recall 10/11 -> 11/11**: the only gain is pr_23, the one bug that needs an obscure rule the

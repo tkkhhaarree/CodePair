@@ -1,0 +1,49 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index 0de89d20..003f10fb 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -74,9 +74,15 @@ def timestamp_ms(value: dt.datetime) -> float:
+     return timestamp(value) * 1000
+ 
+ 
+-def ensure_text_type(val: str | bytes) -> str:
+-    if isinstance(val, bytes):
+-        val = val.decode("utf-8")
++def ensure_text_type(val: str | bytes | bytearray | memoryview) -> str:
++    """Return ``val`` as text.
++
++    Bytes-like values (``bytes``, ``bytearray``, ``memoryview``) are decoded as UTF-8.
++    Invalid UTF-8 raises :exc:`UnicodeDecodeError`, which fields turn into a
++    validation error. Anything else is passed to :func:`str`.
++    """
++    if isinstance(val, (bytes, bytearray, memoryview)):
++        val = bytes(val).decode("utf-8")
+     return str(val)
+ 
+ 
+diff --git a/tests/test_utils.py b/tests/test_utils.py
+index b85e76d6..c1fb5c85 100644
+--- a/tests/test_utils.py
++++ b/tests/test_utils.py
+@@ -148,3 +148,21 @@ def test_function_field_using_type_annotation():
+     data = {"friends": "Clark;Alfred;Robin"}
+     result = MySchema().load(data)
+     assert result == {"friends": ["Clark", "Alfred", "Robin"]}
++
++
++@pytest.mark.parametrize(
++    "value",
++    ["héllo", "héllo".encode(), bytearray("héllo".encode()), memoryview("héllo".encode())],
++)
++def test_ensure_text_type(value):
++    assert utils.ensure_text_type(value) == "héllo"
++
++
++@pytest.mark.parametrize("value", [b"\xff", bytearray(b"\xff"), memoryview(b"\xff")])
++def test_ensure_text_type_invalid_utf8_raises(value):
++    with pytest.raises(UnicodeDecodeError):
++        utils.ensure_text_type(value)
++
++
++def test_ensure_text_type_other_values():
++    assert utils.ensure_text_type(42) == "42"

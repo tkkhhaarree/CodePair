@@ -1,0 +1,41 @@
+diff --git a/src/marshmallow/validate.py b/src/marshmallow/validate.py
+index 35c0e8bc..6455e810 100644
+--- a/src/marshmallow/validate.py
++++ b/src/marshmallow/validate.py
+@@ -589,17 +589,32 @@ class NoneOf(Validator):
+ class OneOf(Validator):
+     """Validator which succeeds if ``value`` is a member of ``choices``.
+ 
+-    :param choices: A sequence of valid values.
+-    :param labels: Optional sequence of labels to pair with the choices.
++    Example: ::
++
++        from marshmallow import validate
++
++        color = validate.OneOf(["red", "green"], labels=["Red", "Green"])
++        color("red")  # => "red"
++        color("blue")  # ValidationError: Must be one of: red, green.
++        list(color.options())  # => [("red", "Red"), ("green", "Green")]
++
++    :param choices: A sequence of valid values. Membership is checked with ``in``,
++        so values that cannot be compared (e.g. unhashable values against a set)
++        are rejected with the same error message.
++    :param labels: Optional sequence of labels to pair with the choices, used by
++        `options` and the ``{labels}`` placeholder.
+     :param error: Error message to raise in case of a validation error. Can be
+         interpolated with `{input}`, `{choices}` and `{labels}`.
+     """
+ 
+-    default_message = "Must be one of: {choices}."
++    default_message: str = "Must be one of: {choices}."
++
++    choices: typing.Iterable[typing.Any]
++    labels: typing.Iterable[str]
+ 
+     def __init__(
+         self,
+-        choices: typing.Iterable,
++        choices: typing.Iterable[typing.Any],
+         labels: typing.Iterable[str] | None = None,
+         *,
+         error: str | None = None,

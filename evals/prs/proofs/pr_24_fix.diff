@@ -1,0 +1,15 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 8d77fd4f..49f2c999 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -898,7 +898,9 @@ class String(Field[str]):
+         # Schema-wide default from `class Meta: max_length = ...`
+         max_length = getattr(self.root.opts, "max_length", None) if self.root else None
+         if max_length is not None:
+-            self.validators.append(Length(max=max_length))
++            # Field copies are shallow (Field.__deepcopy__), so self.validators is shared
++            # by every Schema instance; build a new list instead of appending to it.
++            self.validators = [*self.validators, Length(max=max_length)]
+ 
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
+         if value is None:

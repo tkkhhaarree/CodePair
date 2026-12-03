@@ -1,0 +1,70 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index 0de89d20..81bf052f 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -123,9 +123,11 @@ def _get_value_for_key(obj, key, default):
+         return getattr(obj, key, default)
+ 
+ 
+-def set_value(dct: dict[str, typing.Any], key: str, value: typing.Any):
+-    """Set a value in a dict. If `key` contains a '.', it is assumed
+-    to be a path (i.e. dot-delimited string) to the value's location.
++def set_value(
++    dct: dict[str, typing.Any], key: str, value: typing.Any, *, sep: str = "."
++):
++    """Set a value in a dict. If `key` contains ``sep`` (a '.' by default), it is
++    assumed to be a path (i.e. delimited string) to the value's location.
+ 
+     ::
+ 
+@@ -133,15 +135,20 @@ def set_value(dct: dict[str, typing.Any], key: str, value: typing.Any):
+         >>> set_value(d, 'foo.bar', 42)
+         >>> d
+         {'foo': {'bar': 42}}
++        >>> set_value(d, 'foo/baz', 1, sep='/')
++        >>> d
++        {'foo': {'bar': 42, 'baz': 1}}
+     """
+-    if "." in key:
+-        head, rest = key.split(".", 1)
++    if not sep:
++        raise ValueError("sep must be a non-empty string")
++    if sep in key:
++        head, rest = key.split(sep, 1)
+         target = dct.setdefault(head, {})
+         if not isinstance(target, dict):
+             raise ValueError(
+                 f"Cannot set {key} in {head} due to existing value: {target}"
+             )
+-        set_value(target, rest, value)
++        set_value(target, rest, value, sep=sep)
+     else:
+         dct[key] = value
+ 
+diff --git a/tests/test_utils.py b/tests/test_utils.py
+index b85e76d6..2241410a 100644
+--- a/tests/test_utils.py
++++ b/tests/test_utils.py
+@@ -87,6 +87,22 @@ def test_set_value():
+         utils.set_value(d, "foo.bar", 42)
+ 
+ 
++def test_set_value_custom_sep():
++    d: dict = {}
++    utils.set_value(d, "foo/bar", 42, sep="/")
++    assert d == {"foo": {"bar": 42}}
++
++    # with a custom separator, dots are part of the key
++    d = {}
++    utils.set_value(d, "a.b/c", 1, sep="/")
++    assert d == {"a.b": {"c": 1}}
++
++
++def test_set_value_empty_sep():
++    with pytest.raises(ValueError, match="sep"):
++        utils.set_value({}, "foo", 42, sep="")
++
++
+ def test_is_collection():
+     assert utils.is_collection([1, "foo", {}]) is True
+     assert utils.is_collection(("foo", 2.3)) is True

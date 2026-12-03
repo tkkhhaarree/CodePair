@@ -1,0 +1,24 @@
+{
+  "id": "pr_26",
+  "branch": "pr-26-load-many-iterables",
+  "title": "load(many=True): accept any iterable of mappings",
+  "description": "Allow generators, iterators and other iterables (e.g. DB cursors) with many=True instead of only lists and tuples. Single mappings and strings are still rejected.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/schema.py",
+      "line": 627,
+      "category": "logic-bug",
+      "description": "_deserialize now consumes a one-shot iterable, but _do_load passes the same raw `data` on as original_data: _invoke_schema_validators zips the results with original_data using zip(..., strict=True), so any schema with a @validates_schema (pass_collection=False) crashes with ValueError on generator input; @post_load/@pre_load(pass_original=True) get None as the original item (zip_longest). Fix: materialise the iterable once in _do_load (e.g. data = list(data)) before preprocessing.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/schema.py::Schema._invoke_schema_validators",
+        "src/marshmallow/schema.py::Schema._invoke_processors",
+        "src/marshmallow/schema.py::Schema._do_load"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs/proofs/test_pr_26.py",
+  "fix_patch": "evals/prs/proofs/pr_26_fix.diff"
+}

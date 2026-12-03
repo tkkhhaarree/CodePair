@@ -1,0 +1,25 @@
+{
+  "id": "pr_24",
+  "branch": "pr-24-meta-max-length",
+  "title": "Add Meta.max_length for String fields",
+  "description": "Lets a schema set a default maximum length for all of its String fields (`class Meta: max_length = 255`), so we don't have to repeat `validate=Length(max=...)` on every field. Fields keep their own validators; the length check is added on top. Works for strings inside List/Tuple/Dict too.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 901,
+      "category": "shared-state",
+      "description": "String._bind_to_schema appends the Length validator to self.validators in place. Field copies are shallow (Field.__deepcopy__ returns copy.copy(self), and Schema.__init__ deep-copies declared fields with it), so the validators list is shared by the class-level field and every schema instance. Each Schema() instantiation appends another Length validator: errors repeat N times and validation gets slower with every request that creates a schema. Fix: build a new list (self.validators = [*self.validators, Length(...)]).",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/fields.py::Field.__deepcopy__",
+        "src/marshmallow/schema.py::Schema.__init__"
+      ]
+    }
+  ],
+  "related_files": [
+    "src/marshmallow/schema.py"
+  ],
+  "proof_test": "evals/prs/proofs/test_pr_24.py",
+  "fix_patch": "evals/prs/proofs/pr_24_fix.diff"
+}

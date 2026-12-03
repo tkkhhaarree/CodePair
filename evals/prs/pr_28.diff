@@ -1,0 +1,93 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..b7eee0e7 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -514,7 +514,13 @@ class Nested(Field):
+         If `True | False`, nested `[nested_field].schema.many` is overridden.
+     :param unknown: Whether to exclude, include, or raise an error for unknown
+         fields in the data. Use `EXCLUDE`, `INCLUDE` or `RAISE`.
++    :param partial: Whether the nested data may omit required fields: `True`, or a
++        collection of nested field names. Applied in addition to any ``partial``
++        passed to the parent's `load`, e.g. for an object that is always patched.
+     :param kwargs: The same keyword arguments that :class:`Field` receives.
++
++    .. versionchanged:: 4.4.0
++        Add ``partial``.
+     """
+ 
+     #: Default error messages.
+@@ -534,6 +540,7 @@ class Nested(Field):
+         exclude: types.StrSequenceOrSet = (),
+         many: bool | None = None,
+         unknown: types.UnknownOption | None = None,
++        partial: bool | types.StrSequenceOrSet | None = None,
+         **kwargs: Unpack[_BaseFieldKwargs],
+     ):
+         # Raise error if only or exclude is passed as string, not list of strings
+@@ -548,6 +555,7 @@ class Nested(Field):
+         self.exclude = exclude
+         self.many = many
+         self.unknown = unknown
++        self.partial = partial
+         self._schema: Schema | None = None  # Cached Schema instance
+         super().__init__(**kwargs)
+ 
+@@ -652,6 +660,8 @@ class Nested(Field):
+             Add ``partial`` parameter.
+         """
+         self._test_collection(value)
++        if partial is None:
++            partial = self.partial
+         return self._load(value, partial=partial)
+ 
+ 
+diff --git a/tests/test_fields.py b/tests/test_fields.py
+index b27c4c3e..3e51dd38 100644
+--- a/tests/test_fields.py
++++ b/tests/test_fields.py
+@@ -330,6 +330,45 @@ class TestNestedField:
+             with pytest.raises(ValidationError):
+                 MySchema().load({"nested": {"x": 1}})
+ 
++    def test_nested_partial_true(self):
++        class AddressSchema(Schema):
++            street = fields.Str(required=True)
++            city = fields.Str(required=True)
++
++        class UserSchema(Schema):
++            name = fields.Str(required=True)
++            address = fields.Nested(AddressSchema, partial=True)
++
++        result = UserSchema().load({"name": "Ada", "address": {"city": "London"}})
++        assert result == {"name": "Ada", "address": {"city": "London"}}
++
++    def test_nested_partial_field_names(self):
++        class AddressSchema(Schema):
++            street = fields.Str(required=True)
++            city = fields.Str(required=True)
++
++        class UserSchema(Schema):
++            address = fields.Nested(AddressSchema, partial=("street",))
++
++        assert UserSchema().load({"address": {"city": "London"}}) == {
++            "address": {"city": "London"}
++        }
++        with pytest.raises(ValidationError) as excinfo:
++            UserSchema().load({"address": {"street": "Baker St"}})
++        assert excinfo.value.messages == {
++            "address": {"city": ["Missing data for required field."]}
++        }
++
++    def test_nested_partial_with_parent_partial_true(self):
++        class AddressSchema(Schema):
++            city = fields.Str(required=True)
++
++        class UserSchema(Schema):
++            name = fields.Str(required=True)
++            address = fields.Nested(AddressSchema, partial=True)
++
++        assert UserSchema().load({"address": {}}, partial=True) == {"address": {}}
++
+     @pytest.mark.parametrize(
+         ("param", "fields_list"), [("only", ["foo"]), ("exclude", ["bar"])]
+     )

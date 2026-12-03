@@ -1,0 +1,19 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index b7eee0e7..b32a1021 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -660,8 +660,12 @@ class Nested(Field):
+             Add ``partial`` parameter.
+         """
+         self._test_collection(value)
+-        if partial is None:
+-            partial = self.partial
++        # Schema._deserialize passes a (possibly empty) list whenever load() got a
++        # collection, so combine both settings instead of treating None as "unset".
++        if self.partial is True or partial is True:
++            partial = True
++        elif self.partial:
++            partial = [*(partial or ()), *self.partial]
+         return self._load(value, partial=partial)
+ 
+ 

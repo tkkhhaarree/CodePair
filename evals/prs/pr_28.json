@@ -1,0 +1,24 @@
+{
+  "id": "pr_28",
+  "branch": "pr-28-nested-partial",
+  "title": "Nested: add partial option",
+  "description": "",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 664,
+      "category": "logic-bug",
+      "description": "Nested._deserialize only falls back to self.partial when the incoming partial is None. But Schema._deserialize passes a sub-list to every field whenever load() gets a collection for partial (an empty list for fields not mentioned), and passes True for partial=True. So load(data, partial=(\"email\",)) gives the nested field partial=[] and its own partial=True is ignored: required nested fields are reported missing, contradicting the documented \"applied in addition to the parent's partial\". Fix: combine both settings (True wins, else union of the collections).",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/schema.py::Schema._deserialize"
+      ]
+    }
+  ],
+  "related_files": [
+    "src/marshmallow/schema.py"
+  ],
+  "proof_test": "evals/prs/proofs/test_pr_28.py",
+  "fix_patch": "evals/prs/proofs/pr_28_fix.diff"
+}

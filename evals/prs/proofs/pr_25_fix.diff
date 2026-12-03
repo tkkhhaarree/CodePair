@@ -1,0 +1,27 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c77f8a41..73935468 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -205,7 +205,10 @@ class Field(typing.Generic[_InternalT]):
+         self.dump_default = dump_default
+         self.load_default = load_default
+ 
+-        self.attribute = attribute
++        # Schema code uses `attribute` as a dict key on load (`attribute or name`), so a
++        # callable is kept separately and only used to read values on dump.
++        self._attribute_getter = attribute if callable(attribute) else None
++        self.attribute = None if callable(attribute) else attribute
+         self.data_key = data_key
+         self.validate = validate
+         self.validators = self._normalize_processors(validate, param="validate")
+@@ -263,8 +266,8 @@ class Field(typing.Generic[_InternalT]):
+         :param accessor: A callable used to retrieve the value of `attr` from
+             the object `obj`. Defaults to `marshmallow.utils.get_value`.
+         """
+-        if callable(self.attribute):
+-            return self.attribute(obj)
++        if self._attribute_getter is not None:
++            return self._attribute_getter(obj)
+         accessor_func = accessor or utils.get_value
+         check_key = attr if self.attribute is None else self.attribute
+         return accessor_func(obj, check_key, default)

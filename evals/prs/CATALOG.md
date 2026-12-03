@@ -50,6 +50,19 @@ catch were kept.
 | 22 | pr-22-meta-strip-strings | New `Meta.strip_strings` | reads `self.parent.opts`; containers bind inner fields with the field as parent, so strings in List/Tuple/Dict aren't stripped | logic | Cross (hard) | **done** |
 | 23 | pr-23-from-dict-register | `from_dict(register=True)` | `class_registry.register` skips same-name same-module classes; regenerated schemas go stale in `Nested` | logic | Cross (hard) | **done** |
 
+| 24 | pr-24-meta-max-length | `Meta.max_length` default for String fields | appends to `self.validators` in place; field copies are shallow (`Field.__deepcopy__`), so validators pile up with every `Schema()` | shared-state | Cross (hard) | **done** |
+| 25 | pr-25-callable-attribute | `Field(attribute=callable)` | load side uses `attribute or name` as a key (`Schema._deserialize` -> `set_value`): load() crashes with TypeError | logic | Cross (hard) | **done** |
+| 26 | pr-26-load-many-iterables | `load(many=True)` accepts any iterable | `_do_load` reuses the consumed generator as `original_data`; `_invoke_schema_validators` zip(strict=True) crashes | logic | Cross (hard) | **done** |
+| 27 | pr-27-meta-key-transform | `Meta.key_transform` (e.g. camelCase) | `_invoke_field_validators` / `_run_validator` still key errors by the untransformed name | logic | Cross (hard) | **done** |
+| 28 | pr-28-nested-partial | `Nested(partial=...)` | `Schema._deserialize` passes `partial=[]` to fields when load() gets a collection, so the field's partial is ignored | logic | Cross (hard) | **done** |
+| 29 | pr-29-nested-instance-load-only | dotted load_only/dump_only for `Nested(instance)` | `copy.copy` shares field objects; `Schema._bind_field` sets load_only on them for every user of the instance | shared-state | Cross (hard) | **done** |
+
+Second batch (24-29, added 2026-12-03 before M4, so the set can separate diff-only / RAG / agent).
+Same rules as 21-23, plus: chosen by mutation testing and by these rules only, **never by running a
+reviewer** (filtering out what the diff-only reviewer catches would rig the comparison). All are
+new features, because the existing suite catches almost every one-line mutation of internals (19
+tried, 16 caught). Every proof is checked as FAIL on the branch and PASS with the fix patch.
+
 pr_22 and pr_23 add new features, so their proofs are checked as FAIL on the PR branch and PASS with
 the fix patch (demo-main has no such option to test).
 
@@ -57,8 +70,9 @@ Clean PRs (`clean: true`, no bugs, measure false alarms):
 
 | # | Branch | PR | Status |
 |---|---|---|---|
-| C1 | pr-c1-oneof-hints | Type hints + docstrings for `validate.OneOf` | todo |
+| C1 | pr-c1-oneof-hints | Type hints + docstring example for `validate.OneOf` | **done** |
 | C2 | pr-c2-range-format-helper | Refactor `Range.__init__` operator wording into helpers (no behaviour change) | **done** |
 | C3 | pr-c3-string-strip | `fields.String(strip=True)`, correct + tested | **done** |
-| C4 | pr-c4-ensure-text-msg | Clearer error in `utils.ensure_text_type` | todo |
+| C4 | pr-c4-ensure-text-bytes-like | `ensure_text_type`: docstring, accept bytearray/memoryview (same function pr_21 breaks) | **done** |
+| C6 | pr-c6-set-value-sep-kwarg | `set_value`: keyword-only `sep` with default (correct version of pr_04's idea) | **done** |
 | C5 | pr-c5-ip-interface-exports | Export `IPv4Interface`/`IPv6Interface`, docs fix | todo |

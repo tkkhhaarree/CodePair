@@ -1,0 +1,83 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..c77f8a41 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -80,7 +80,7 @@ class _BaseFieldKwargs(typing.TypedDict, total=False):
+     load_default: typing.Any
+     dump_default: typing.Any
+     data_key: str | None
+-    attribute: str | None
++    attribute: str | typing.Callable[[typing.Any], typing.Any] | None
+     validate: types.Validator | typing.Iterable[types.Validator] | None
+     pre_load: types.PreLoadCallable | typing.Iterable[types.PreLoadCallable] | None
+     post_load: types.PostLoadCallable | typing.Iterable[types.PostLoadCallable] | None
+@@ -125,6 +125,8 @@ class Field(typing.Generic[_InternalT]):
+         outputting multiple fields for a single attribute, or using keys/attributes
+         that are invalid variable names, unsuitable for field names. In most cases,
+         you should use ``data_key`` instead.
++        May also be a callable that receives the object being serialized and returns
++        the value, e.g. ``attribute=lambda user: user.profile.display_name``.
+     :param validate: Validator or collection of validators that are called
+         during deserialization. Validator takes a field's input value as
+         its only parameter and returns a boolean.
+@@ -161,6 +163,8 @@ class Field(typing.Generic[_InternalT]):
+         Remove ``context`` property.
+     .. versionchanged:: 4.3.0
+         Add ``pre_load`` and ``post_load``.
++    .. versionchanged:: 4.4.0
++        ``attribute`` may be a callable.
+     """
+ 
+     # Some fields, such as Method fields and Function fields, are not expected
+@@ -183,7 +187,7 @@ class Field(typing.Generic[_InternalT]):
+         load_default: typing.Any = missing_,
+         dump_default: typing.Any = missing_,
+         data_key: str | None = None,
+-        attribute: str | None = None,
++        attribute: str | typing.Callable[[typing.Any], typing.Any] | None = None,
+         validate: types.Validator | typing.Iterable[types.Validator] | None = None,
+         pre_load: (
+             types.PreLoadCallable | typing.Iterable[types.PreLoadCallable] | None
+@@ -259,6 +263,8 @@ class Field(typing.Generic[_InternalT]):
+         :param accessor: A callable used to retrieve the value of `attr` from
+             the object `obj`. Defaults to `marshmallow.utils.get_value`.
+         """
++        if callable(self.attribute):
++            return self.attribute(obj)
+         accessor_func = accessor or utils.get_value
+         check_key = attr if self.attribute is None else self.attribute
+         return accessor_func(obj, check_key, default)
+diff --git a/tests/test_serialization.py b/tests/test_serialization.py
+index 8af5dd62..96972c0b 100644
+--- a/tests/test_serialization.py
++++ b/tests/test_serialization.py
+@@ -68,6 +68,29 @@ class TestFieldSerialization:
+         with pytest.raises(AttributeError):
+             field.serialize("key", user)
+ 
++    def test_callable_attribute(self, user):
++        field = fields.Str(attribute=lambda obj: obj.name.upper())
++        assert field.serialize("display_name", user) == user.name.upper()
++
++    def test_callable_attribute_in_schema(self):
++        class Owner:
++            def __init__(self, first, last):
++                self.first = first
++                self.last = last
++
++        class OwnerSchema(Schema):
++            first = fields.Str()
++            full_name = fields.Str(attribute=lambda o: f"{o.first} {o.last}")
++
++        assert OwnerSchema().dump(Owner("Ada", "Lovelace")) == {
++            "first": "Ada",
++            "full_name": "Ada Lovelace",
++        }
++
++    def test_callable_attribute_none_result(self, user):
++        field = fields.Str(attribute=lambda obj: None)
++        assert field.serialize("anything", user) is None
++
+     def test_serialize_with_load_only_param(self):
+         class AliasingUserSerializer(Schema):
+             name = fields.String()

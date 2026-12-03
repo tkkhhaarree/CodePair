@@ -1,0 +1,100 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..8d77fd4f 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -893,6 +893,13 @@ class String(Field[str]):
+         "invalid_utf8": "Not a valid utf-8 string.",
+     }
+ 
++    def _bind_to_schema(self, field_name: str, parent: Schema | Field) -> None:
++        super()._bind_to_schema(field_name, parent)
++        # Schema-wide default from `class Meta: max_length = ...`
++        max_length = getattr(self.root.opts, "max_length", None) if self.root else None
++        if max_length is not None:
++            self.validators.append(Length(max=max_length))
++
+     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
+         if value is None:
+             return None
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index f68da9d2..7731d2d2 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -212,6 +212,7 @@ class SchemaOpts:
+         self.dateformat = getattr(meta, "dateformat", None)
+         self.datetimeformat = getattr(meta, "datetimeformat", None)
+         self.timeformat = getattr(meta, "timeformat", None)
++        self.max_length = getattr(meta, "max_length", None)
+         self.render_module = getattr(meta, "render_module", json)
+         self.index_errors = getattr(meta, "index_errors", True)
+         self.include = getattr(meta, "include", {})
+@@ -381,6 +382,10 @@ class Schema(metaclass=SchemaMeta):
+         """Default format for `DateTime <marshmallow.fields.DateTime>` fields."""
+         timeformat: typing.ClassVar[str]
+         """Default format for `Time <marshmallow.fields.Time>` fields."""
++        max_length: typing.ClassVar[int | None]
++        """Default maximum length for `String <marshmallow.fields.String>` fields.
++        Fields that declare their own validators keep them; this check is added on top.
++        """
+ 
+         # FIXME: Use a more constrained type here.
+         # ClassVar[RenderModule] doesn't work.
+diff --git a/tests/test_schema.py b/tests/test_schema.py
+index e68a6080..9a3e7438 100644
+--- a/tests/test_schema.py
++++ b/tests/test_schema.py
+@@ -2549,3 +2549,54 @@ def test_set_dict_class(dict_cls):
+     result = MySchema().dump({"foo": "bar"})
+     assert result == {"foo": "bar"}
+     assert isinstance(result, dict_cls)
++
++
++class TestMetaMaxLength:
++    def test_max_length_applies_to_string_fields(self):
++        class NoteSchema(Schema):
++            class Meta:
++                max_length = 5
++
++            title = fields.Str()
++            count = fields.Int()
++
++        schema = NoteSchema()
++        assert schema.load({"title": "short", "count": 123456}) == {
++            "title": "short",
++            "count": 123456,
++        }
++        with pytest.raises(ValidationError) as excinfo:
++            schema.load({"title": "too long"})
++        assert excinfo.value.messages == {"title": ["Longer than maximum length 5."]}
++
++    def test_max_length_applies_inside_containers(self):
++        class TagsSchema(Schema):
++            class Meta:
++                max_length = 3
++
++            tags = fields.List(fields.Str())
++
++        with pytest.raises(ValidationError) as excinfo:
++            TagsSchema().load({"tags": ["ok", "toolong"]})
++        assert excinfo.value.messages == {
++            "tags": {1: ["Longer than maximum length 3."]}
++        }
++
++    def test_field_validators_are_kept(self):
++        class CodeSchema(Schema):
++            class Meta:
++                max_length = 10
++
++            code = fields.Str(validate=validate.Regexp(r"^[A-Z]+$"))
++
++        with pytest.raises(ValidationError) as excinfo:
++            CodeSchema().load({"code": "abc"})
++        assert excinfo.value.messages == {
++            "code": ["String does not match expected pattern."]
++        }
++
++    def test_no_max_length_by_default(self):
++        class TextSchema(Schema):
++            body = fields.Str()
++
++        assert TextSchema().load({"body": "x" * 10_000}) == {"body": "x" * 10_000}

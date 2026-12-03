@@ -1,0 +1,26 @@
+{
+  "id": "pr_25",
+  "branch": "pr-25-callable-attribute",
+  "title": "Field attribute can be a callable",
+  "description": "",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 266,
+      "category": "logic-bug",
+      "description": "Field.get_value calls a callable attribute on dump, but Schema code also uses `field.attribute` on load: Schema._deserialize stores values under `field_obj.attribute or attr_name` via utils.set_value (which does `'.' in key`), and _invoke_field_validators/_init_fields use it as a key too. Any schema with a callable attribute that isn't dump_only crashes on load() with TypeError (\"argument of type 'function' is not iterable\") instead of loading or raising a ValidationError. Fix: keep the callable separately (or force dump_only) so `attribute` stays a string/None for the load side.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/schema.py::Schema._deserialize",
+        "src/marshmallow/utils.py::set_value"
+      ]
+    }
+  ],
+  "related_files": [
+    "src/marshmallow/schema.py",
+    "src/marshmallow/utils.py"
+  ],
+  "proof_test": "evals/prs/proofs/test_pr_25.py",
+  "fix_patch": "evals/prs/proofs/pr_25_fix.diff"
+}

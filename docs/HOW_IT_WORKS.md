@@ -2,8 +2,8 @@
 
 Kept up to date after every milestone. Concept explanations for learning live in `LEARNING_NOTES.md`.
 
-**Status:** M0 done for the review set (13 PRs: 11 planted bugs, 2 clean); the developer task set
-(`evals/tasks/`) is still to build, before M5.
+**Status:** M0 done for the review set (22 PRs: 17 planted bugs, 12 of them cross-file, and 5
+clean; grown from 13 before M4); the developer task set (`evals/tasks/`) is still to build, before M5.
 M1 done: `python -m app.reviewer evals/prs/pr_01.diff` prints filtered review comments with cost.
 M2 done: official baseline `docs/eval/review_2026-11-29_m1-baseline-v2.md` - recall 10/11,
 precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR.

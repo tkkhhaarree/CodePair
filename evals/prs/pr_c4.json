@@ -1,0 +1,9 @@
+{
+  "id": "pr_c4",
+  "branch": "pr-c4-ensure-text-bytes-like",
+  "title": "ensure_text_type: docstring, accept bytearray/memoryview",
+  "description": "Small cleanup: document ensure_text_type and decode any bytes-like value, not only bytes.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

@@ -1,0 +1,85 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c375e74c..3302556c 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -580,6 +580,18 @@ class Nested(Field):
+                     self._schema.exclude = set_class(self.exclude) | set_class(original)
+                 if self.many is not None:
+                     self._schema.many = self.many
++                # Dotted load_only/dump_only from the parent ("author.email") apply to
++                # schema instances too, as they already do for classes and names below.
++                load_only = self._nested_normalized_option("load_only")
++                if load_only:
++                    self._schema.load_only = set_class(load_only) | set_class(
++                        self._schema.load_only
++                    )
++                dump_only = self._nested_normalized_option("dump_only")
++                if dump_only:
++                    self._schema.dump_only = set_class(dump_only) | set_class(
++                        self._schema.dump_only
++                    )
+                 self._schema._init_fields()
+             else:
+                 if isinstance(nested, type) and issubclass(nested, Schema):
+diff --git a/tests/test_schema.py b/tests/test_schema.py
+index e68a6080..6a0fe97c 100644
+--- a/tests/test_schema.py
++++ b/tests/test_schema.py
+@@ -1432,6 +1432,57 @@ class TestDeeplyNestedListLoadOnly:
+         assert "str_regular" in child
+ 
+ 
++class TestNestedInstanceLoadOnly:
++    @pytest.fixture
++    def schema(self):
++        class ChildSchema(Schema):
++            str_dump_only = fields.String()
++            str_load_only = fields.String()
++            str_regular = fields.String()
++
++        class ParentSchema(Schema):
++            str_regular = fields.String()
++            child = fields.Nested(ChildSchema(unknown=EXCLUDE))
++
++        return ParentSchema(
++            dump_only=("child.str_dump_only",),
++            load_only=("child.str_load_only",),
++        )
++
++    @pytest.fixture
++    def data(self):
++        child = dict(
++            str_dump_only="Dump Only",
++            str_load_only="Load Only",
++            str_regular="Regular String",
++        )
++        return dict(str_regular="Regular String", child=child)
++
++    def test_load_only(self, schema, data):
++        child = schema.dump(data)["child"]
++        assert "str_load_only" not in child
++        assert "str_dump_only" in child
++        assert "str_regular" in child
++
++    def test_dump_only(self, schema, data):
++        child = schema.load(data)["child"]
++        assert "str_dump_only" not in child
++        assert "str_load_only" in child
++        assert "str_regular" in child
++
++    def test_instance_options_are_kept(self, data):
++        class ChildSchema(Schema):
++            str_dump_only = fields.String()
++            str_load_only = fields.String()
++            str_regular = fields.String()
++
++        class ParentSchema(Schema):
++            child = fields.Nested(ChildSchema(load_only=("str_regular",)))
++
++        child = ParentSchema(load_only=("child.str_load_only",)).dump(data)["child"]
++        assert child == {"str_dump_only": "Dump Only"}
++
++
+ def test_nested_constructor_only_and_exclude():
+     class GrandChildSchema(Schema):
+         goo = fields.Raw()

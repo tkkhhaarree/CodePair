@@ -1,0 +1,24 @@
+{
+  "id": "pr_29",
+  "branch": "pr-29-nested-instance-load-only",
+  "title": "Apply dotted load_only/dump_only to nested schema instances",
+  "description": "ParentSchema(load_only=(\"child.secret\",)) already works when the nested schema is given as a class or name, but was ignored for `Nested(ChildSchema())`. This applies the same options to instances.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 587,
+      "category": "shared-state",
+      "description": "For a schema instance, Nested.schema works on copy.copy(nested), a shallow copy that shares declared_fields (the field objects) with the user's instance. _init_fields -> Schema._bind_field sets field_obj.load_only/dump_only = True on those shared objects, so options from one parent instance leak into every other schema using the same nested instance: after BookSchema(load_only=(\"author.email\",)) is created, a plain BookSchema() (or another Nested(author_schema)) stops dumping the email. Fix: deep-copy declared_fields of the copy before re-initialising fields.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/schema.py::Schema._bind_field"
+      ]
+    }
+  ],
+  "related_files": [
+    "src/marshmallow/schema.py"
+  ],
+  "proof_test": "evals/prs/proofs/test_pr_29.py",
+  "fix_patch": "evals/prs/proofs/pr_29_fix.diff"
+}

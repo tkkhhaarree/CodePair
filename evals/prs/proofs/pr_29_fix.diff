@@ -1,0 +1,17 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 3302556c..f51fae01 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -592,6 +592,12 @@ class Nested(Field):
+                     self._schema.dump_only = set_class(dump_only) | set_class(
+                         self._schema.dump_only
+                     )
++                if load_only or dump_only:
++                    # copy.copy shares the field objects with the user's instance, and
++                    # Schema._bind_field sets load_only/dump_only on them: copy them.
++                    self._schema.declared_fields = copy.deepcopy(
++                        self._schema.declared_fields
++                    )
+                 self._schema._init_fields()
+             else:
+                 if isinstance(nested, type) and issubclass(nested, Schema):

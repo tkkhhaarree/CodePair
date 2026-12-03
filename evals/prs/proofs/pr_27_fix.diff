@@ -1,0 +1,28 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index a5db1656..9f52ddc6 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -814,11 +814,7 @@ class Schema(metaclass=SchemaMeta):
+                     if field_name in self.declared_fields:
+                         field_obj = self.declared_fields[field_name]
+                 if field_obj:
+-                    data_key = (
+-                        field_obj.data_key
+-                        if field_obj.data_key is not None
+-                        else field_name
+-                    )
++                    data_key = self._data_key(field_name, field_obj)
+                 else:
+                     data_key = field_name
+             error_store.store_error(err.messages, data_key, index=index)
+@@ -1146,9 +1142,7 @@ class Schema(metaclass=SchemaMeta):
+                         continue
+                     raise ValueError(f'"{field_name}" field does not exist.') from error
+ 
+-                data_key = (
+-                    field_obj.data_key if field_obj.data_key is not None else field_name
+-                )
++                data_key = self._data_key(field_name, field_obj)
+                 do_validate = functools.partial(validator, data_key=data_key)
+ 
+                 if many:

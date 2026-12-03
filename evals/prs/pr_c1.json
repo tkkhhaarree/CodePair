@@ -1,0 +1,9 @@
+{
+  "id": "pr_c1",
+  "branch": "pr-c1-oneof-hints",
+  "title": "OneOf: type hints and docs",
+  "description": "",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

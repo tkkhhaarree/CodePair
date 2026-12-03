@@ -1,0 +1,9 @@
+{
+  "id": "pr_c6",
+  "branch": "pr-c6-set-value-sep-kwarg",
+  "title": "set_value: keyword-only sep",
+  "description": "Lets callers use a different path separator in set_value (keys that legitimately contain dots). Keyword-only with the old default, so existing calls are unchanged.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

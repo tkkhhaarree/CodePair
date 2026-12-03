@@ -1,0 +1,23 @@
+{
+  "id": "pr_27",
+  "branch": "pr-27-meta-key-transform",
+  "title": "Meta.key_transform",
+  "description": "New `key_transform` Meta option: a function applied to field names to get the external keys (e.g. snake_case -> camelCase), for fields without an explicit data_key.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "src/marshmallow/schema.py",
+      "line": 513,
+      "category": "logic-bug",
+      "description": "The new _data_key helper is used in _serialize and _deserialize only. _invoke_field_validators and _run_validator still compute the key as `data_key if set else field_name`, so errors raised by @validates methods (and schema validators raising for a field) are stored under the untransformed name (\"first_name\") while every other error and the input use the transformed key (\"firstName\"); @validates also receives the wrong data_key argument. The data_key collision check in _init_fields ignores the transform as well. Fix: use _data_key in those places.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "src/marshmallow/schema.py::Schema._invoke_field_validators",
+        "src/marshmallow/schema.py::Schema._run_validator"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs/proofs/test_pr_27.py",
+  "fix_patch": "evals/prs/proofs/pr_27_fix.diff"
+}

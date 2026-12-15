@@ -12,6 +12,7 @@ dependencies = [
     "psycopg[binary]",      # Postgres driver (= the `pg` package in Node)
     "pgvector",             # vector column type support for psycopg
     "sentence-transformers", # runs local embedding/reranker models (brings PyTorch)
+    "langgraph",            # agent loops as graphs: state + nodes + edges (M4)
 ]
 
 [project.optional-dependencies]

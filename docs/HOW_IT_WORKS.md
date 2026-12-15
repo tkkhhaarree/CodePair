@@ -11,8 +11,9 @@ M3 done: related code from the indexed repo (`--repo marshmallow`) -
 `docs/eval/review_2026-12-03_m3-rag.md`: recall 11/11 (the baseline's one miss, pr_23, now caught),
 precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. On all 22 PRs: recall ties diff only
 (14/17), precision up (83% vs 73%), 0 false alarms, ~2x the cost.
-M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`) and step 2 one LLM
-step with tools (`call_with_tools`) done; next: step 3, the LangGraph agent loop.
+M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`), step 2 one LLM
+step with tools (`call_with_tools`) and step 3 the LangGraph loop (`app/reviewer/agent.py`) done;
+next: step 4, `review_diff` in agent mode + CLI, then a small eval.
 
 ---
 
@@ -60,7 +61,7 @@ marshmallow repo -> index/chunk.py (+ languages.py) -> index/embed.py -> index/s
                               retrieve/vector.py  (meaning) <----------------+
 
 REVIEWER AGENT (M4, in progress)
-reviewer agent graph (step 3) --> llm/ call_with_tools()  one step: conversation + tools -> next turn
+reviewer/agent.py (LangGraph) --> llm/ call_with_tools()  one step: conversation + tools -> next turn
         |  runs the tool calls the model asks for
         v
 tools/repo.py  read_file (PR version, on disk) | find_definition, find_usages, get_tests_for,
@@ -294,11 +295,29 @@ conversation so far (UserText, AssistantTurn, ToolResults ...) + tool list
                      no / submit_review -> stop          (the loop = step 3, LangGraph)
 ```
 
+The graph (`app/reviewer/agent.py`):
+
+```
+START -> agent --should_continue--> tools --after_tools--> agent (loop)
+               +-> wrap_up -> END          +-> END       (submit_review gave a valid review)
+                                           +-> wrap_up   (limit reached)
+```
+
+- **agent** node: one `call_with_tools` step with all tools. **tools** node: runs each call;
+  `submit_review` is a tool whose arguments are a `ReviewResult`, validated with Pydantic (invalid
+  -> error result, the model fixes it). Unknown tools and bad arguments -> error results too.
+- **wrap_up** (decision #25): no tool calls left, or a limit reached, without a review -> answer any
+  pending calls with "not run", add a note, and make one last call offering only `submit_review`.
+- Limits: 8 steps, 300k tokens (all steps, cached included), 180 s. `submit_review` is always
+  allowed through, even at the limit.
+
 | Module | Job (input -> output) |
 |---|---|
 | `app/tools/repo.py` | `RepoTools(conn, repo, tree)`: `read_file(path, start, end)` (PR version), `find_definition(name)`, `find_usages(name)`, `get_tests_for(name)`, `search_code(query)` (index = code before the PR). Plain text results, numbered, capped (6 chunks / 200 lines); bad input returns a message, never raises |
 | `app/schemas.py` | Conversation types: `UserText`, `AssistantTurn` (`text`, `tool_calls`, `raw`), `ToolResults` (`ToolResult` per call, matched by `call_id`); `ToolSpec` (name, description, JSON Schema of the args) |
 | `app/llm/claude.py` | `call_with_tools(...)` -> (`AssistantTurn`, `CallLog`); converters `to_api_messages`, `tool_results_to_api`, `turn_from_content`, `to_api_tools` |
+| `app/reviewer/agent.py` | `run_agent(tools, user_message, model, effort)` -> `AgentResult` (review or None, whole conversation, logs, steps, wrapped_up). `TOOLS` = the tool specs (descriptions are prompts); `llm` is swappable so tests use a fake |
+| `app/reviewer/prompt.py` | `AGENT_SYSTEM_PROMPT` = the same rules as `SYSTEM_PROMPT` + how to use the tools (which code version each shows) + security (tool results are untrusted too). `SYSTEM_PROMPT` unchanged byte for byte |
 
 ## Key design decisions and trade-offs
 
@@ -438,6 +457,14 @@ unchanged (thinking blocks must not be rebuilt). `call_with_tools` makes ONE cal
 and looping belong to the agent graph, so limits (steps, tokens, time) live in one place and the
 wrapper is testable with a fake client. Prompt caching: a marker on the system prompt (tools +
 system, identical every step) plus automatic caching of the growing conversation.
+
+**25. When a limit is hit before the review: one wrap-up call (option A).** (M4) The agent may stop
+calling tools without submitting, or run out of steps/tokens/time. Instead of returning nothing
+(option B: free, but the reading is wasted and an eval counts every bug as missed), we answer any
+pending calls with "not run", add a note, and make one last call offering only `submit_review`.
+Forcing a tool call isn't possible (Sonnet 5.5 rejects forced `tool_choice`), so the note and the
+single offered tool steer it. Cost: one extra call when it happens. If even that fails, the result
+has no review and says so (`wrapped_up`, `review=None`).
 
 ## Failure modes and how they are handled
 

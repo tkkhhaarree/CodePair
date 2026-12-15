@@ -739,6 +739,30 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   it automatically). `usage` reports `cache_creation_input_tokens` / `cache_read_input_tokens`;
   cost logging must count those at their own prices.
 
+### Our first LangGraph graph (step 3, `app/reviewer/agent.py`)
+
+- **State** = one dict every node reads (`ReviewState`, a `TypedDict`: a dict with fixed, typed
+  keys). A node returns only the keys it changes; LangGraph merges them in.
+- **Reducer:** `messages: Annotated[list[Message], operator.add]` means "when a node returns
+  `messages`, *add* its items to the list" (`operator.add` on lists = `+`). Without it, the
+  returned list would *replace* the conversation. `steps`, `review` etc. have no reducer: replaced.
+- **Nodes** = plain functions `state -> dict of changes`: `agent` (one LLM step), `tools` (run the
+  calls), `wrap_up` (last call, only `submit_review` offered).
+- **Conditional edges** = a function that reads the state and returns the NAME of the next node:
+  `should_continue` -> "tools" / "wrap_up"; `after_tools` -> "agent" / "wrap_up" / "end".
+  Plain edges always go the same way (`START -> agent`, `wrap_up -> END`).
+- `graph.compile()` checks the wiring; `graph.invoke(start_state)` runs until END and returns the
+  final state. `recursion_limit` is LangGraph's own safety cap on node runs; ours (8 steps) is lower.
+- **Ending with a tool:** `submit_review`'s arguments ARE the final `ReviewResult`, so the answer is
+  structured and validated. Invalid arguments go back as an error result, and the model fixes them.
+- **Every `tool_use` needs a `tool_result`** before the next call, even calls we skip, so wrap-up
+  first answers pending calls with "not run".
+- Python bits: a **`Protocol`** describes a shape ("anything with these methods"), so the graph
+  accepts `RepoTools` or a test fake without inheritance. **`f(**args)`** passes a dict as keyword
+  arguments (`{"name": "x"}` -> `f(name="x")`); a wrong key raises `TypeError`, which we turn into
+  an error result. **Dependency injection:** `build_graph(..., llm=call_with_tools)` lets tests pass
+  a fake LLM, so the whole loop is tested with no API calls.
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

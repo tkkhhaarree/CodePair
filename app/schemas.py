@@ -4,7 +4,7 @@ The reviewer must answer in exactly these shapes (structured output), so the
 rest of the code never has to parse free text.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -78,3 +78,61 @@ class SearchHit(BaseModel):
 
     chunk: CodeChunk
     score: float
+
+
+# --- Agent conversation (M4) ---
+# Our own message types, so the agents, the graph and the UI never see a provider's format.
+# app/llm/ converts them to the API's format just before each call.
+
+
+class ToolSpec(BaseModel):
+    """A tool the model may call: its name, what it does (the model reads this) and its args."""
+
+    name: str
+    description: str
+    input_schema: dict[str, Any]  # JSON Schema of the arguments
+
+
+class ToolCall(BaseModel):
+    """One tool call the model asked for."""
+
+    id: str  # given by the API; the matching ToolResult must repeat it
+    name: str
+    args: dict[str, Any]
+
+
+class ToolResult(BaseModel):
+    """Our answer to one ToolCall."""
+
+    call_id: str  # = ToolCall.id
+    output: str
+    is_error: bool = False  # True: the call failed (bad args, unknown tool), output says why
+
+
+class UserText(BaseModel):
+    """Plain text from our side, e.g. the PR to review."""
+
+    kind: Literal["user_text"] = "user_text"
+    text: str
+
+
+class AssistantTurn(BaseModel):
+    """One reply from the model: what it said, and the tools it wants run (maybe none)."""
+
+    kind: Literal["assistant"] = "assistant"
+    text: str = ""
+    tool_calls: list[ToolCall] = []
+    # The API's content blocks exactly as returned (thinking blocks included). Only app/llm/
+    # reads it: it is sent back unchanged on the next call.
+    raw: list[dict[str, Any]] = []
+
+
+class ToolResults(BaseModel):
+    """The results of all the tool calls in the previous AssistantTurn, in one message."""
+
+    kind: Literal["tool_results"] = "tool_results"
+    results: list[ToolResult]
+
+
+# `|` between classes = "one of these" (a union type).
+Message = UserText | AssistantTurn | ToolResults

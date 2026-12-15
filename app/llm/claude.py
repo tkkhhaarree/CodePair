@@ -1,13 +1,16 @@
-"""Claude implementation of call_structured. The only file that imports `anthropic`.
+"""Claude implementation of call_structured and call_with_tools.
 
-To switch provider, write another module with the same call_structured()
-signature and change the import in app/llm/__init__.py.
+The only file that imports `anthropic`.
+
+To switch provider, write another module with the same call_structured() and
+call_with_tools() signatures and change the import in app/llm/__init__.py.
 """
 
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 import anthropic
 from dotenv import load_dotenv
@@ -15,6 +18,14 @@ from pydantic import BaseModel, ValidationError
 
 from app.llm import usage_log
 from app.llm.pricing import cost_usd
+from app.schemas import (
+    AssistantTurn,
+    Message,
+    ToolCall,
+    ToolResults,
+    ToolSpec,
+    UserText,
+)
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
@@ -56,6 +67,24 @@ def _get_client() -> anthropic.Anthropic:
         load_dotenv()
         _client = anthropic.Anthropic()  # the SDK retries 429/5xx errors twice by itself
     return _client
+
+
+def _record_usage(log: CallLog, response: anthropic.types.Message, start: float) -> None:
+    """Copy tokens, cost, latency and stop reason from a response into the log."""
+    log.latency_s = round(time.perf_counter() - start, 2)
+    usage = response.usage
+    log.input_tokens = usage.input_tokens
+    log.output_tokens = usage.output_tokens
+    log.cache_read_tokens = usage.cache_read_input_tokens or 0
+    log.cache_write_tokens = usage.cache_creation_input_tokens or 0
+    log.cost_usd = cost_usd(
+        log.model,
+        log.input_tokens,
+        log.output_tokens,
+        log.cache_write_tokens,
+        log.cache_read_tokens,
+    )
+    log.stop_reason = response.stop_reason
 
 
 # [T: BaseModel] makes this a generic function (TypeScript: <T extends BaseModel>).
@@ -104,16 +133,7 @@ def call_structured[T: BaseModel](
         raise LLMError(f"API call failed: {log.error}", log) from e
 
     # 1. Record usage and cost first, so even failed calls are logged.
-    log.latency_s = round(time.perf_counter() - start, 2)
-    usage = response.usage
-    log.input_tokens = usage.input_tokens
-    log.output_tokens = usage.output_tokens
-    log.cache_read_tokens = usage.cache_read_input_tokens or 0
-    log.cache_write_tokens = usage.cache_creation_input_tokens or 0
-    log.cost_usd = cost_usd(
-        model, log.input_tokens, log.output_tokens, log.cache_write_tokens, log.cache_read_tokens
-    )
-    log.stop_reason = response.stop_reason
+    _record_usage(log, response, start)
 
     # 2. Then check why it stopped, then validate.
     parsed: T | None = None
@@ -134,3 +154,112 @@ def call_structured[T: BaseModel](
     if parsed is None:
         raise LLMError(log.error or "no output", log)
     return parsed, log
+
+
+# --- Tool use (M4): one call of an agent loop. The loop itself lives in the agent's graph. ---
+
+
+def tool_results_to_api(message: ToolResults) -> dict[str, Any]:
+    """Our ToolResults -> one API "user" message holding one tool_result block per result."""
+    out_dict = {}
+    out_dict["role"] = "user"
+    out_dict["content"] = []
+    tool_results = message.results
+    for tool_result in tool_results:
+        out_dict["content"].append(
+            {
+                "type": "tool_result",
+                "tool_use_id": tool_result.call_id,
+                "content": tool_result.output,
+                "is_error": tool_result.is_error,
+            }
+        )
+
+    return out_dict
+
+
+def to_api_messages(messages: Sequence[Message]) -> list[dict[str, Any]]:
+    """Our conversation -> the API's `messages` list."""
+    api: list[dict[str, Any]] = []
+    for message in messages:
+        if isinstance(message, UserText):
+            api.append({"role": "user", "content": message.text})
+        elif isinstance(message, AssistantTurn):
+            # Sent back exactly as the API returned it (thinking blocks must not change).
+            api.append({"role": "assistant", "content": message.raw})
+        else:
+            api.append(tool_results_to_api(message))
+    return api
+
+
+def to_api_tools(tools: Sequence[ToolSpec]) -> list[dict[str, Any]]:
+    return [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in tools
+    ]
+
+
+def turn_from_content(content: Sequence[Any]) -> AssistantTurn:
+    """The API's content blocks -> our AssistantTurn (readable fields + the raw blocks)."""
+    text = "".join(block.text for block in content if block.type == "text")
+    calls = [
+        ToolCall(id=block.id, name=block.name, args=block.input)
+        for block in content
+        if block.type == "tool_use"
+    ]
+    raw = [block.to_dict(exclude_none=True) for block in content]
+    return AssistantTurn(text=text, tool_calls=calls, raw=raw)
+
+
+def call_with_tools(
+    *,
+    agent: str,
+    system: str,
+    messages: Sequence[Message],
+    tools: Sequence[ToolSpec],
+    model: str,
+    max_tokens: int = 16000,
+    effort: Effort = "medium",
+) -> tuple[AssistantTurn, CallLog]:
+    """One step of an agent: send the conversation so far + the tools, get the model's next turn.
+
+    Does NOT run tools or loop: the caller runs the tool calls and calls again with the results.
+    Raises LLMError if the call fails, is cut off or is refused (after logging it).
+    """
+    log = CallLog(
+        timestamp=datetime.now(UTC).isoformat(timespec="seconds"),
+        agent=agent,
+        model=model,
+        effort=effort,
+    )
+    start = time.perf_counter()
+    try:
+        response = _get_client().messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            tools=to_api_tools(tools),
+            # Prompt caching. The prompt is read in the order tools -> system -> messages, and a
+            # cache hit needs the same bytes from the start. The marker on the system prompt caches
+            # tools + system (identical on every step); the top-level one caches the growing
+            # conversation, so each step pays full price only for what is new.
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            cache_control={"type": "ephemeral"},
+            messages=to_api_messages(messages),
+            output_config={"effort": effort},
+        )
+    except anthropic.APIError as e:
+        log.latency_s = round(time.perf_counter() - start, 2)
+        log.ok, log.error = False, f"{type(e).__name__}: {e}"
+        usage_log.write(asdict(log))
+        raise LLMError(f"API call failed: {log.error}", log) from e
+
+    _record_usage(log, response, start)
+    if response.stop_reason == "max_tokens":
+        log.error = f"output cut off at max_tokens={max_tokens}"
+    elif response.stop_reason == "refusal":
+        log.error = "model refused"
+    log.ok = log.error is None
+    usage_log.write(asdict(log))
+    if not log.ok:
+        raise LLMError(log.error or "no output", log)
+    return turn_from_content(response.content), log

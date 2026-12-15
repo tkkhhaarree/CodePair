@@ -403,6 +403,16 @@ log usage -> check `stop_reason` -> validate with Pydantic.
     are dropped, not scored low.
   - **`ts_rank(tsv, query)`** (in `SELECT`) = how well? More occurrences and more of the query's
     words = higher. `AS score` names it for `ORDER BY score DESC`.
+  - **How `ts_rank` scores, exactly:** it looks only inside the one chunk's `tsv` (which stores
+    each word with its positions, e.g. `'valu':2,7`), so a word matched 3 times counts more than
+    once, with diminishing returns. It does **not** know how rare a word is across the repo
+    (no IDF): matching `self` counts as much as matching `registry`. And we call it with no length
+    normalization (the default), so long chunks that repeat words win: why keyword alone ranked
+    big tests and outlines high. Search engines' **BM25** (Elasticsearch) fixes both: rare words
+    weigh more, long documents are penalised. We didn't switch: hybrid + RRF + reranker cover it.
+  - Our query: the changed block's words, de-duplicated, OR-ed into one tsquery
+    (`rate | get | code | upper`). GIN gives the chunks containing any of them, `ts_rank` scores
+    each, top 20 go to RRF.
   - The query appears twice because one filters and one scores; in our code both use the same
     `%(q)s` placeholder.
 - **"Closest" = mentions the words more, not closer in meaning.** "cats" finds cat/cats/Cat, but
@@ -522,10 +532,14 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   1. `SELECT id FROM chunks WHERE path = 'cart.py' AND start_line <= 2 AND end_line >= 2`
      -> `cart.py::apply_discount` (the changed chunk).
   2. Names on the changed lines: `rate`, `get_rate`, `code`, `upper` -> drop noise -> `get_rate`.
-  3. Queries: `"get_rate"` (keyword: its definition), `"apply_discount"` (keyword: callers,
-     tests), the changed code as-is (vector: similar code).
-  4. Run each through `search()`, pool the results, drop `apply_discount` itself (already in the
-     diff), keep the best ~5 -> `get_rate` shows `RATES = {"save10": 0.1}`.
+  3. Queries (as built after step 6's "search vs lookup" fix):
+     - `get_rate` (a name the change **uses**) -> SQL lookup on `qualname` -> its definition;
+     - `apply_discount` (the changed function's **own name**) -> SQL whole-word match in chunk
+       text -> callers, then tests;
+     - the changed lines as one text block -> **hybrid**: keyword (all its words OR-ed into one
+       full-text query) + vector (the block embedded as one vector), merged with RRF.
+  4. Pick within 300 lines, skipping `apply_discount` itself (already in the diff): each query's
+     best chunk first ("slots"), then fill -> `get_rate` shows `RATES = {"save10": 0.1}`.
   5. Only now the LLM: lowercase keys + `.upper()` = every lookup misses, discount silently 0.
   Steps 1-4 are plain code; the bug is invisible from the diff alone.
 - **Noise names** (step 6, not built yet): built-ins (`upper`, `len`), local variables (`rate`,
@@ -693,6 +707,23 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   input returns a short message instead of raising, so the agent can correct itself.
 - Ending: we add a `submit_review` tool whose arguments are the final `ReviewResult`; calling it
   ends the loop and gives a validated, structured answer.
+
+### The agent's conversation: our own message types (step 2, option A)
+
+- The agent's memory is a list of messages, re-sent on every call. We keep it in **our own
+  types** (`app/schemas.py`): `UserText` (our text, e.g. the PR), `AssistantTurn` (the model's
+  `text` + `tool_calls` it wants run), `ToolResults` (one `ToolResult` per call, matched by
+  `call_id` = the call's id). `app/llm/claude.py` converts them to the API format just before
+  each call. Why: the graph, the UI and the loop never see provider shapes, so swapping provider
+  touches one module (option B, storing the API's dicts directly, was less code but leaks them).
+- API quirk the converter hides: tool results go back with role **user** (they come from our side).
+- `AssistantTurn.raw` keeps the API's content blocks **exactly** as returned and is what we send
+  back. Rebuilding the turn from `text`/`tool_calls` would drop the **thinking blocks**, which
+  carry a signature and must come back unchanged.
+- `call_with_tools` does **one** step (send, get the next turn, log it). Running tools and looping
+  belong to the agent's graph (step 3), so the LLM wrapper stays small and testable without an API.
+- Caching in it: one marker on the system prompt (caches tools + system, identical every step)
+  plus a top-level automatic marker (caches the growing conversation).
 
 ### Prompt caching (why agent loops stay affordable)
 

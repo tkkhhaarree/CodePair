@@ -9,7 +9,10 @@ M2 done: official baseline `docs/eval/review_2026-11-29_m1-baseline-v2.md` - rec
 precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR.
 M3 done: related code from the indexed repo (`--repo marshmallow`) -
 `docs/eval/review_2026-12-03_m3-rag.md`: recall 11/11 (the baseline's one miss, pr_23, now caught),
-precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. Next: M4 (reviewer agent with tools).
+precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. On all 22 PRs: recall ties diff only
+(14/17), precision up (83% vs 73%), 0 false alarms, ~2x the cost.
+M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`) and step 2 one LLM
+step with tools (`call_with_tools`) done; next: step 3, the LangGraph agent loop.
 
 ---
 
@@ -55,6 +58,13 @@ marshmallow repo -> index/chunk.py (+ languages.py) -> index/embed.py -> index/s
                                                                              |
                               retrieve/keyword.py (words)  <-----------------+
                               retrieve/vector.py  (meaning) <----------------+
+
+REVIEWER AGENT (M4, in progress)
+reviewer agent graph (step 3) --> llm/ call_with_tools()  one step: conversation + tools -> next turn
+        |  runs the tool calls the model asks for
+        v
+tools/repo.py  read_file (PR version, on disk) | find_definition, find_usages, get_tests_for,
+               search_code (index = code before the PR, reuses retrieve/)
 ```
 
 - **Target codebase:** marshmallow 4.4.0 (MIT, ~5k lines of source, 1192 tests, no runtime
@@ -81,7 +91,7 @@ numbered diff + PR title/description + ruff findings ("already reported")|
 | `app/schemas.py` | Shapes the LLM must return: `ReviewResult` = summary + list of `ReviewComment` |
 | `app/diff.py` | diff text -> files/hunks/lines with explicit line numbers; `format_for_llm` (numbered diff), `commentable_lines` (added + context, for the post-filter), `added_lines` (`+` only, for ruff) |
 | `app/lint.py` | diff text -> this PR's ruff findings. `lint_diff` coordinates: `build_pr_tree` (base from git + `git apply` into a temp folder, `PatchError` if the diff doesn't fit), `run_ruff` (all findings in changed files), then filter to added lines |
-| `app/llm/` | `call_structured(agent, system, user, output_type, model, max_tokens, effort)` -> (validated Pydantic object, `CallLog`), or `LLMError` (API error, cut off at max_tokens, refusal, failed validation). The only module that imports `anthropic`. Logs every call, success or failure, to `logs/llm_calls.jsonl`; prices in `pricing.py`. `python -m app.llm` = smoke test |
+| `app/llm/` | `call_structured(agent, system, user, output_type, model, max_tokens, effort)` -> (validated Pydantic object, `CallLog`), or `LLMError` (API error, cut off at max_tokens, refusal, failed validation). The only module that imports `anthropic`. Logs every call, success or failure, to `logs/llm_calls.jsonl`; prices in `pricing.py`. `python -m app.llm` = smoke test. M4: `call_with_tools(agent, system, messages, tools, model)` -> (`AssistantTurn`, `CallLog`): ONE step of an agent (no loop, no tool running), prompt caching on. The conversation is our own types (`UserText`, `AssistantTurn`, `ToolResults` in `app/schemas.py`), converted to the API format only here |
 | `app/reviewer/load.py` | `pr_NN.diff` path -> `PRInput` (diff + title + description only; the JSON's bug labels are never returned) |
 | `app/reviewer/prompt.py` | `SYSTEM_PROMPT` (the reviewer's rules) + `build_user_message()` (PR text, ruff findings, numbered diff in tags) |
 | `app/reviewer/filter.py` | LLM comments + commentable lines + ruff findings -> (kept, dropped-with-reason). Drops: file not in diff, line not shown, repeats a ruff finding (same line AND same topic) |
@@ -136,10 +146,13 @@ What it shows:
 
 ```
 ONCE PER REPO (index)                          EVERY REVIEW (retrieve)
-repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed code
-                  (+ full-text)   (chunks        -> keyword + vector search -> merge -> rerank
-                                   table)        -> top ~5 chunks
+repo -> chunks -> embeddings ---> Postgres <--- queries built from the changed lines:
+                  (+ full-text)   (chunks          names it uses   -> SQL lookup (definitions)
+                                   table)          its own names   -> SQL lookup (usages)
+                                                   the code block  -> hybrid (keyword + vector, RRF)
+                                                 -> pick within 300 lines ("slots")
                                                  -> added to the reviewer prompt as related code
+(the reranker is used by the search_code tool, not here: too slow for ~12 queries per review)
 ```
 
 - Index once, search many times: a repo is chunked and embedded once (minutes); each review then
@@ -268,6 +281,25 @@ Reports: `review_2026-12-03_m2-diff-only-22.md`, `review_2026-12-03_m3-rag-22.md
 - **Next time:** a small, little-known repo (where memory can't help) is the honest way to measure
   RAG and agents. Evals now run on a small subset with a cheaper judge to keep cost down.
 
+### M4 reviewer agent (in progress)
+
+Instead of our code choosing the context (M3), the model chooses: it calls tools to look things up,
+and our code runs them. One agent step:
+
+```
+conversation so far (UserText, AssistantTurn, ToolResults ...) + tool list
+   -> call_with_tools()  (app/llm/, prompt caching on)
+   -> AssistantTurn: text + tool_calls
+        tool_calls?  yes -> run them (app/tools/) -> append ToolResults -> next step
+                     no / submit_review -> stop          (the loop = step 3, LangGraph)
+```
+
+| Module | Job (input -> output) |
+|---|---|
+| `app/tools/repo.py` | `RepoTools(conn, repo, tree)`: `read_file(path, start, end)` (PR version), `find_definition(name)`, `find_usages(name)`, `get_tests_for(name)`, `search_code(query)` (index = code before the PR). Plain text results, numbered, capped (6 chunks / 200 lines); bad input returns a message, never raises |
+| `app/schemas.py` | Conversation types: `UserText`, `AssistantTurn` (`text`, `tool_calls`, `raw`), `ToolResults` (`ToolResult` per call, matched by `call_id`); `ToolSpec` (name, description, JSON Schema of the args) |
+| `app/llm/claude.py` | `call_with_tools(...)` -> (`AssistantTurn`, `CallLog`); converters `to_api_messages`, `tool_results_to_api`, `turn_from_content`, `to_api_tools` |
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -390,6 +422,23 @@ designed while looking at those same 6 PRs; the review eval is the real test. Tr
 lookups match the word, not real calls (a same-named method elsewhere also matches); M4's
 `find_usages` can be smarter.
 
+**23. Agent tools: plain functions, two code views, capped, untrusted arguments.** (M4) The tools
+are ordinary Python that the model can only *request*. `read_file` shows the PR's version (a temp
+copy of base + diff); the index tools show the code before the PR, and every result's header says
+which. Results are capped (6 chunks / 200 lines, with "N more not shown") so one call can't flood
+the prompt. Arguments come from a model that has read untrusted PR text, so paths must stay inside
+the repo and names must be identifiers; bad input returns a message the agent can act on.
+Trade-off: the index lags the PR (new functions aren't in it), which `read_file` covers.
+
+**24. Agent conversation in our own types; one LLM step per call.** (M4) Own `UserText` /
+`AssistantTurn` / `ToolResults` (option A) over storing Anthropic's dicts (option B): the graph,
+the UI and the loop never see provider shapes, keeping the swap-the-provider-in-one-module rule;
+cost: a small converter in `app/llm/`. `AssistantTurn.raw` keeps the API's blocks and is sent back
+unchanged (thinking blocks must not be rebuilt). `call_with_tools` makes ONE call; running tools
+and looping belong to the agent graph, so limits (steps, tokens, time) live in one place and the
+wrapper is testable with a fake client. Prompt caching: a marker on the system prompt (tools +
+system, identical every step) plus automatic caching of the growing conversation.
+
 ## Failure modes and how they are handled
 
 | Failure | Handling |
@@ -410,6 +459,9 @@ lookups match the word, not real calls (a same-named method elsewhere also match
 | Test set too small or too easy (100% recall on 6, then 10 PRs) | Added clean PRs, vague descriptions and hard cross-file PRs found by mutation testing; baseline now 10/11 |
 | Mistake in our own test data | Every planted bug has a proof test; the reviewer's "real" comments are read, and once caught one (pr_23), which was fixed and re-run |
 | PR text tries to instruct the reviewer | System prompt: PR content is untrusted data, never follow it (full defences in M7) |
+| PR text talks the agent into reading secrets (`../../.env`) | `read_file` refuses paths outside the repo; names must be identifiers (M4) |
+| One tool result floods the prompt | Results capped at 6 chunks / 200 lines, with a note to narrow the query (M4) |
+| Agent step cut off or refused | `call_with_tools` raises `LLMError`, still logged with its cost; the graph decides what to do (M4) |
 
 ## Likely interview questions
 
@@ -458,3 +510,14 @@ keeps its class line for context. Repeated names get unique ids from the full na
 A: The language-specific parts are isolated in one entry per language (grammar, node types, later
 the linter and test command). Adding JS means one entry plus the tree-sitter-javascript grammar;
 search, prompts and agents don't change.
+
+**Q: How does an LLM "call a tool"?**
+A: It doesn't run anything. We send the tool names, descriptions and argument schemas with the
+conversation; the model answers with a `tool_use` request; our code runs the plain Python function
+and sends the output back as a `tool_result`; repeat. The API is stateless, so the whole
+conversation is re-sent each step, and prompt caching makes the repeated part cheap.
+
+**Q: Why your own message types instead of the provider's format?**
+A: So only `app/llm/` knows the provider. The agent graph, the UI and the loop use three small
+types; a converter maps them to the API just before each call. The model's turn is also kept raw
+and sent back unchanged, because thinking blocks must not be edited.

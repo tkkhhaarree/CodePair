@@ -81,6 +81,9 @@ Python has no per-project packages by default, so without a venv everything inst
   (`sorted(xs)`, `s.upper()`) return the new value.
 - **Return the condition directly** (ruff SIM103): `return a >= b or c` instead of
   `if a >= b or c: return True` / `return False`. A comparison already is `True`/`False`.
+- **Shadowing (ruff F811):** a local variable with the same name as an import (`cost_usd = 0`
+  after `from ... import cost_usd`) hides the import from that line on. Harmless only by luck;
+  delete unused imports, or pick another variable name. **`x += 1`** = `x = x + 1`.
 - **`dataclasses.replace(obj)`** returns a COPY of a dataclass (optionally with some fields
   changed: `replace(log, agent="x")`). Change the copy, and the original stays as it was.
 - **Two context managers in one `with`:** `with tempfile.TemporaryDirectory() as tmp, connect() as

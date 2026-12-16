@@ -2,6 +2,7 @@
 
 python -m app.reviewer evals/prs/pr_01.diff                     (diff only)
 python -m app.reviewer evals/prs/pr_23.diff --repo marshmallow  (+ related code)
+python -m app.reviewer evals/prs/pr_23.diff --repo marshmallow --agent  (agent with tools)
 """
 
 import argparse
@@ -10,8 +11,10 @@ import textwrap
 
 from app.lint import PatchError
 from app.llm import LLMError
+from app.reviewer.agent import AgentResult
 from app.reviewer.load import load_pr
 from app.reviewer.review import review_diff
+from app.schemas import AssistantTurn
 
 
 def indent(text: str) -> str:
@@ -19,23 +22,45 @@ def indent(text: str) -> str:
     return textwrap.fill(text, width=96, initial_indent="    ", subsequent_indent="    ")
 
 
+def print_trace(result: AgentResult) -> None:
+    """Which tools the agent called, step by step (the conversation minus the code it read)."""
+    turns = [m for m in result.messages if isinstance(m, AssistantTurn)]
+    wrap = " (wrap-up call)" if result.wrapped_up else ""
+    print(f"Agent: {result.steps} step(s){wrap}")
+    for number, turn in enumerate(turns, start=1):
+        calls = ", ".join(
+            f"{c.name}({', '.join(f'{k}={v!r}' for k, v in c.args.items())})"
+            if c.name != "submit_review"
+            else "submit_review(...)"
+            for c in turn.tool_calls
+        )
+        print(f"  {number}. {calls or '(no tool calls)'}")
+    print()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Review one PR diff.")
     parser.add_argument("diff", help="path to the .diff file (title/description from the .json)")
     parser.add_argument("--repo", help="indexed repo to add related code from, e.g. marshmallow")
+    parser.add_argument("--agent", action="store_true", help="agent with tools (needs --repo)")
     args = parser.parse_args()
+    if args.agent and not args.repo:
+        parser.error("--agent needs --repo")
 
     pr = load_pr(args.diff)
     print(f"PR: {pr.title or '(no title)'}\n")
 
     try:
-        out = review_diff(pr.diff, pr.title, pr.description, repo=args.repo)
+        out = review_diff(pr.diff, pr.title, pr.description, repo=args.repo, agent=args.agent)
     except PatchError as e:
         print(f"The diff does not apply to the base branch:\n{e}")
         return 1
     except LLMError as e:
         print(f"Review failed: {e}  (cost so far: ${e.log.cost_usd or 0:.4f})")
         return 1
+
+    if out.agent is not None:
+        print_trace(out.agent)
 
     if out.context is not None:
         lines = sum(len(c.text.splitlines()) for c in out.context.chunks)
@@ -67,8 +92,9 @@ def main() -> int:
 
     log = out.log
     print(
-        f"\nModel: {log.model} (effort {log.effort})  |  tokens: {log.input_tokens} in / "
-        f"{log.output_tokens} out  |  cost: ${log.cost_usd or 0:.4f}  |  {log.latency_s}s"
+        f"\nModel: {log.model} (effort {log.effort})  |  tokens: {log.input_tokens} in "
+        f"(+{log.cache_read_tokens} cached) / {log.output_tokens} out  |  "
+        f"cost: ${log.cost_usd or 0:.4f}  |  {log.latency_s}s"
     )
     return 0
 

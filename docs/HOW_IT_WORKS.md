@@ -13,7 +13,8 @@ precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. On all 22 PRs: recal
 (14/17), precision up (83% vs 73%), 0 false alarms, ~2x the cost.
 M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`), step 2 one LLM
 step with tools (`call_with_tools`) and step 3 the LangGraph loop (`app/reviewer/agent.py`) done;
-next: step 4, `review_diff` in agent mode + CLI, then a small eval.
+step 4 (agent mode in `review_diff` + `--agent` CLI) written, first real run next; then a small
+eval (step 5).
 
 ---
 
@@ -296,7 +297,8 @@ M4:  [PR]  ->  Claude: "show me X"  ->  tools fetch chunks  ->  Claude: "show me
 
 Same index, same searches; the difference is who decides which chunks to look at.
 
-The full flow (prepare and finish = step 4, being wired into `review_diff`):
+The full flow (`review_diff(..., repo=..., agent=True)`, CLI:
+`python -m app.reviewer evals/prs/pr_23.diff --repo marshmallow --agent`):
 
 1. **Prepare** (plain code): rebuild the repo as it looks after the PR in a temp folder
    (`build_pr_tree`: base branch + `git apply` the diff), for `read_file`; run ruff on the changed
@@ -350,6 +352,8 @@ START -> agent --should_continue--> tools --after_tools--> agent (loop)
 | `app/schemas.py` | Conversation types: `UserText`, `AssistantTurn` (`text`, `tool_calls`, `raw`), `ToolResults` (`ToolResult` per call, matched by `call_id`); `ToolSpec` (name, description, JSON Schema of the args) |
 | `app/llm/claude.py` | `call_with_tools(...)` -> (`AssistantTurn`, `CallLog`); converters `to_api_messages`, `tool_results_to_api`, `turn_from_content`, `to_api_tools` |
 | `app/reviewer/agent.py` | `run_agent(tools, user_message, model, effort)` -> `AgentResult` (review or None, whole conversation, logs, steps, wrapped_up). `TOOLS` = the tool specs (descriptions are prompts); `llm` is swappable so tests use a fake |
+| `app/reviewer/review.py` | `review_diff(..., agent=True)` (needs `repo`): ruff -> first message without related code (option A, decision #26) -> PR tree in a temp folder + `RepoTools` -> `run_agent` -> post-filter. `ReviewOutput.log` = all calls added up (`total_log`), `ReviewOutput.agent` = the run (conversation, per-call logs, steps, wrapped_up). No review after wrap-up -> empty review with a note in the summary |
+| `app/reviewer/__main__.py` | `--agent`: prints the trace (each step's tool calls and arguments), then the review, then total tokens (incl. cached) and cost |
 | `app/reviewer/prompt.py` | `AGENT_SYSTEM_PROMPT` = the same rules as `SYSTEM_PROMPT` + how to use the tools (which code version each shows) + security (tool results are untrusted too). `SYSTEM_PROMPT` unchanged byte for byte |
 
 ## Key design decisions and trade-offs
@@ -498,6 +502,13 @@ pending calls with "not run", add a note, and make one last call offering only `
 Forcing a tool call isn't possible (Sonnet 5.5 rejects forced `tool_choice`), so the note and the
 single offered tool steer it. Cost: one extra call when it happens. If even that fails, the result
 has no review and says so (`wrapped_up`, `review=None`).
+
+**26. The agent starts with the PR only, no related code (option A).** (M4) Its first message is
+title + description + numbered diff + ruff findings; every other piece of code it sees, it fetched
+with a tool. The eval then shows cleanly what tool use adds over diff only and over M3 RAG, and the
+first prompt (re-sent every step) stays small. Option B (M3's 300 lines up front, plus tools) might
+save a step or two, but every step would cost more and the eval couldn't tell RAG's effect from the
+agent's.
 
 ## Failure modes and how they are handled
 

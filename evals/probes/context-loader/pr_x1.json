@@ -1,0 +1,23 @@
+{
+  "id": "pr_x1",
+  "branch": "pr-x1-keep-backticks",
+  "title": "display_text: keep backticks as-is",
+  "description": "Paths with backticks showed up as \\x60 in the report, which is confusing. Backticks are printable, so keep them.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/filesystem.py",
+      "line": 64,
+      "category": "logic-bug",
+      "description": "render.py wraps display_text() output in Markdown inline code spans (`...`): change lines (_change_lines), branch/HEAD/upstream (_render_git_state), incomplete-directory notes and command lines. With backticks no longer escaped, a path or branch name containing a backtick closes the code span early, so the rest renders as live Markdown (links, images, headings): the report is corrupted and can be steered by a file name. The escape exists for Markdown, not JSON. Fix: keep escaping backticks (or use a longer backtick fence in render).",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/render.py::_change_lines",
+        "context_loader/render.py::_render_git_state"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/render.py"
+  ]
+}

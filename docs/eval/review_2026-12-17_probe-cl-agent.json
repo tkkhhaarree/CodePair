@@ -1,0 +1,76 @@
+{
+  "label": "probe-cl-agent",
+  "repo": "context-loader",
+  "agent": true,
+  "summary": {
+    "prs_run": 1,
+    "prs_failed": 0,
+    "bugs_total": 1,
+    "bugs_caught": 1,
+    "recall": 1.0,
+    "cross_file_total": 1,
+    "cross_file_caught": 1,
+    "comments_total": 1,
+    "comments_real": 1,
+    "precision": 1.0,
+    "clean_prs": 0,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.016774900000000002,
+    "reviewer_cost_p95": 0.016774900000000002,
+    "review_latency_mean": 6.901833100011572,
+    "review_latency_p95": 6.901833100011572,
+    "llm_latency_mean": 5.93,
+    "llm_latency_p95": 5.93,
+    "context_lines_mean": 0.0,
+    "context_seconds_mean": 0.0,
+    "needed_in_context": 1,
+    "needed_labelled": 1,
+    "agent_steps_mean": 2.0,
+    "agent_wrapped_up": 0,
+    "judge_cost_total": 0.00339,
+    "total_cost": 0.020164900000000003
+  },
+  "prs": [
+    {
+      "pr_id": "pr_x1",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/filesystem.py",
+          "line": 64,
+          "severity": "major",
+          "message": "The backtick escape also protected Markdown code spans. render.py wraps display_text output in single backticks in `_change_lines` (`- `{status} {path}``) and `_command_line`. A changed file named ``a`b`` now renders as ``- `M a`b` ``. That ends the code span early and garbles the report. A name containing backticks can also inject Markdown outside the span. Keep the escape for those callers. Alternatively, pick a code-span fence longer than the longest backtick run in the text, and add a test.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies that removing the backtick escape breaks Markdown code spans in render.py (_change_lines, _command_line), causing early span closure, garbled output and Markdown injection, matching the known bug and its fixes."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.016774900000000002,
+      "review_latency": 6.901833100011572,
+      "llm_latency": 5.93,
+      "judge_cost": 0.00339,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "find_usages('display_text')",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/render.py::_change_lines": 1
+      },
+      "error": null
+    }
+  ]
+}

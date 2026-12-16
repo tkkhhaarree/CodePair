@@ -1,0 +1,80 @@
+{
+  "label": "probe-cl-rag",
+  "repo": "context-loader",
+  "agent": false,
+  "summary": {
+    "prs_run": 1,
+    "prs_failed": 0,
+    "bugs_total": 1,
+    "bugs_caught": 1,
+    "recall": 1.0,
+    "cross_file_total": 1,
+    "cross_file_caught": 1,
+    "comments_total": 2,
+    "comments_real": 2,
+    "precision": 1.0,
+    "clean_prs": 0,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.022276,
+    "reviewer_cost_p95": 0.022276,
+    "review_latency_mean": 32.158166400011396,
+    "review_latency_p95": 32.158166400011396,
+    "llm_latency_mean": 6.53,
+    "llm_latency_p95": 6.53,
+    "context_lines_mean": 297.0,
+    "context_seconds_mean": 25.109050500002922,
+    "needed_in_context": 1,
+    "needed_labelled": 1,
+    "agent_steps_mean": null,
+    "agent_wrapped_up": 0,
+    "judge_cost_total": 0.008542000000000001,
+    "total_cost": 0.030818
+  },
+  "prs": [
+    {
+      "pr_id": "pr_x1",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/filesystem.py",
+          "line": 64,
+          "severity": "major",
+          "message": "With the backtick escape removed, display_text output is no longer safe inside Markdown inline code. render.py wraps it in single backticks (e.g. _change_lines: f\"- `{change.status} {display_text(change.path)}`\", and _command_line). A file named \"a`b\" or \"x`**bold**`\" closes the code span early, corrupts the report and lets repo-controlled names inject Markdown. The agents.py _audit_heading may be affected too. Because names are repo-controlled, this is untrusted input. The original escape existed for exactly this reason.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the removed backtick escape in display_text, explains that render.py wraps output in single-backtick code spans, and that a backtick in a name closes the span early, corrupting the report and enabling Markdown injection. This matches the known bug's root cause and behaviour."
+        },
+        {
+          "file": "context_loader/filesystem.py",
+          "line": 64,
+          "severity": "minor",
+          "message": "The collision logic and tests/test_directory_tree.py::test_display_escaping_cannot_merge_two_capped_directories rely on '`' rendering as \\x60 and distinct from a literal '\\x60' directory (rendered as \\\\x60). The test asserts {r\"\\x60\", r\"\\\\x60\"} subjects and will fail now. The PR neither updates nor replaces it.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The comment asserts that an existing test in a file not shown in the diff asserts backtick renders as \\x60 and will now fail. The diff contains no test changes, and the claim is plausible given the docstring previously listed backticks, but we cannot verify the test's contents. It reads as specific and likely based on repo knowledge. A PR that changes escaping behavior without touching tests is a real gap if such a test exists; however, it's a guess about unseen code stated as fact. The Markdown-safety concern is also legitimate, since the report presumably uses backticks for code spans and a path containing a backtick could break formatting."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.022276,
+      "review_latency": 32.158166400011396,
+      "llm_latency": 6.53,
+      "judge_cost": 0.008542000000000001,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 9,
+      "context_lines": 297,
+      "context_seconds": 25.109050500002922,
+      "needed_in_context": true,
+      "agent_steps": 0,
+      "wrapped_up": null,
+      "agent_calls": [],
+      "needed_seen_at": {},
+      "error": null
+    }
+  ]
+}

@@ -35,7 +35,9 @@ ruff and pytest. This also installs PyTorch (via sentence-transformers), so it t
 Copy `.env.example` to `.env`, then set:
 
 - `ANTHROPIC_API_KEY` = your key (never commit `.env`; it's git-ignored);
-- `TARGET_REPO_PATH` = where you cloned the demo repo, e.g. `D:\marshmallow`.
+- `TARGET_REPO_PATH` = where you cloned the demo repo, e.g. `D:\marshmallow`. (Moving to
+  `D:\context-loader`: clone `xuanheng-tech/context-loader`, `git checkout -b demo-main fb2f6be`,
+  then `python -m app.index.build D:\context-loader`. Until its PR set exists, set it per command.)
 
 The rest (models, database URL) can stay as in the example.
 

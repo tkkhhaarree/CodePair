@@ -16,7 +16,8 @@ M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`), 
 step with tools (`call_with_tools`) and step 3 the LangGraph loop (`app/reviewer/agent.py`) done;
 step 4 (agent mode in `review_diff` + `--agent` CLI) and step 5 (eval on 8 PRs,
 `review_2026-12-16_m4-agent-8.md`: recall 4/6, precision 5/5, 0 false alarms, ~$0.021 per PR; 2
-of the 4 catches came from memory, not from fetched code) done. Next: step 6 (Langfuse tracing).
+of the 4 catches came from memory, not from fetched code) done. Decided to move the demo repo to
+`context-loader` (post-cutoff, see below); next: build its review set, then step 6 (Langfuse).
 
 ---
 
@@ -386,6 +387,30 @@ one run; Sonnet judge, earlier runs used Opus). Total cost $0.19.
 - Next: a little-known repo, where memory can't help, to measure what tools really add; maybe a
   prompt nudge to check the callers of changed code before submitting.
 
+### Switching the demo repo: marshmallow -> context-loader (decided 2026-12-17)
+
+Why: the model knows public marshmallow (M3 hinted it; `needed_seen` proved it on 2 of 4 M4
+catches), so no eval on it can show what RAG or tools add.
+
+- **Pick rule (objective, not from memory):** created after the reviewer's training cutoff
+  (Sonnet 5.5: June 2026), MIT/Apache, a few thousand lines, several modules, existing tests.
+  Found by GitHub search. Choice: `xuanheng-tech/context-loader` (Apache-2.0, created 2026-08-18,
+  ~3.4k lines in 8 modules: model, collect, git, filesystem, render, agents, application, cli;
+  standard library only; tests call `git`). Runner-up: `karanb192/itr-wala` (tax engine, but
+  mostly one big file).
+- **Memory probe** (`evals/probes/context-loader/probe.py`, $0.01): Sonnet wrote marshmallow's
+  `class_registry.register` from memory almost verbatim; on context-loader it said it didn't know.
+- **One-PR trial** (`evals/probes/context-loader/pr_x1.*`, run with `run_x.py`; reports
+  `docs/eval/review_2026-12-17_probe-cl-{diff,rag,agent}.md`, $0.06): removing the backtick
+  escape in `filesystem.display_text` breaks Markdown code spans in `render.py`. All three modes
+  caught it; the agent called `find_usages('display_text')` first and named the callers it saw.
+  The bug was guessable from the diff, so it didn't separate the modes.
+- **Local setup:** cloned to `D:\context-loader`, branch `demo-main` made at upstream `fb2f6be`,
+  indexed as `context-loader` (491 chunks, 8 min). Not forked yet (needed for the public demo repo).
+- **Next:** build the new review set on it: ~15-20 PRs whose bugs depend on a contract visible
+  only in another file (not guessable from the diff), a few clean PRs, proof tests run in the
+  sandbox. marshmallow results stay as the "contaminated" comparison.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -540,6 +565,13 @@ first prompt (re-sent every step) stays small. Option B (M3's 300 lines up front
 save a step or two, but every step would cost more and the eval couldn't tell RAG's effect from the
 agent's.
 
+**27. Demo repo must postdate the model's training cutoff.** (M4) A well-known repo lets the model
+answer from memory, so recall can't show what retrieval or tools add. Picked by an objective rule
+(created after the cutoff, found by search) because a repo an LLM can name is already in its
+training data; checked with a $0.01 memory probe. Cost: the review set is rebuilt (a few days).
+Option B, renaming marshmallow's identifiers, was cheaper but leaves the structure recognisable,
+with no way to tell how much memory still leaks.
+
 ## Failure modes and how they are handled
 
 | Failure | Handling |
@@ -622,3 +654,9 @@ conversation is re-sent each step, and prompt caching makes the repeated part ch
 A: So only `app/llm/` knows the provider. The agent graph, the UI and the loop use three small
 types; a converter maps them to the API just before each call. The model's turn is also kept raw
 and sent back unchanged, because thinking blocks must not be edited.
+
+**Q: How did you know your eval was contaminated, and what did you do?**
+A: The agent caught bugs whose needed code it never fetched (`needed_seen` showed 2 of 4), and
+one comment named functions it hadn't looked up. A memory probe confirmed it: the model wrote a
+marshmallow function from memory. I moved to a repo created after the model's training cutoff,
+chosen by that rule rather than by asking the model, and re-checked with the same probe.

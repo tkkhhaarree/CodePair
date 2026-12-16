@@ -1,0 +1,71 @@
+{
+  "label": "probe-cl-diff",
+  "repo": null,
+  "agent": false,
+  "summary": {
+    "prs_run": 1,
+    "prs_failed": 0,
+    "bugs_total": 1,
+    "bugs_caught": 1,
+    "recall": 1.0,
+    "cross_file_total": 1,
+    "cross_file_caught": 1,
+    "comments_total": 1,
+    "comments_real": 1,
+    "precision": 1.0,
+    "clean_prs": 0,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.008214,
+    "reviewer_cost_p95": 0.008214,
+    "review_latency_mean": 8.39181249999092,
+    "review_latency_p95": 8.39181249999092,
+    "llm_latency_mean": 6.52,
+    "llm_latency_p95": 6.52,
+    "context_lines_mean": 0.0,
+    "context_seconds_mean": 0.0,
+    "needed_in_context": 0,
+    "needed_labelled": 0,
+    "agent_steps_mean": null,
+    "agent_wrapped_up": 0,
+    "judge_cost_total": 0.003532,
+    "total_cost": 0.011746000000000001
+  },
+  "prs": [
+    {
+      "pr_id": "pr_x1",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/filesystem.py",
+          "line": 64,
+          "severity": "major",
+          "message": "Removing the backtick escape means a path containing a backtick is emitted raw. The original code escaped backticks explicitly, and the old docstring named backticks, which suggests the output is wrapped in Markdown code spans (e.g. `path`). A filename like a`b or one with a run of backticks will close the span early, which corrupts the report. A crafted filename such as x`\\n# injected could also inject Markdown or prompt content into a report fed to an LLM. Other callers and tests that expect \\x60 will also break. I could not see the callers, so this is inferred from the removed code.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies that removing the backtick escape lets a backtick in a path close a Markdown code span early, corrupting the report and allowing injection of Markdown content. This matches the known bug's root cause and behavior, and the suggested fix is the same."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.008214,
+      "review_latency": 8.39181249999092,
+      "llm_latency": 6.52,
+      "judge_cost": 0.003532,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 0,
+      "wrapped_up": null,
+      "agent_calls": [],
+      "needed_seen_at": {},
+      "error": null
+    }
+  ]
+}

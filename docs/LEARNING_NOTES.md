@@ -880,6 +880,18 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - 6 bugs, one run: differences of 1 bug are noise. Small evals answer "does it work, roughly what
   does it cost", not "which is better".
 
+### Choosing an uncontaminated repo (2026-12-17)
+
+- If I (an LLM) pick a repo from memory, it is by definition in training data. Use an objective
+  rule instead: the repo was created after the reviewer model's training cutoff (Sonnet 5.5: June
+  2026). Candidate: xuanheng-tech/context-loader (created 2026-08-18, ~3.4k lines, 8 modules).
+- **Memory probe** ($0.01): ask the model to write a function from memory. It recited
+  marshmallow's `class_registry.register` nearly verbatim; for context-loader it said it didn't know.
+- **One-PR trial** (backtick escape removed in `display_text`, breaking Markdown code spans in
+  `render.py`): diff only, RAG and agent all caught it. The agent fetched the callers first
+  (`find_usages`) and named them. Lesson: a bug that a smart reader can guess from the diff alone
+  doesn't separate the modes; planted bugs must depend on a contract only visible in other files.
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

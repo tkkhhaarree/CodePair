@@ -1,0 +1,25 @@
+diff --git a/context_loader/filesystem.py b/context_loader/filesystem.py
+index 22a6020..50ac10a 100644
+--- a/context_loader/filesystem.py
++++ b/context_loader/filesystem.py
+@@ -52,8 +52,9 @@ class DirectoryScanLimitError(OSError):
+ def display_text(value: str) -> str:
+     r"""Render one filesystem or Git string as printable, encodable ASCII-safe text.
+ 
+-    Escape backslashes as well as backticks and non-printable codepoints so names
+-    remain distinguishable. ``\x80`` through ``\xff`` represent undecodable bytes;
++    Escape backslashes and non-printable codepoints so names remain distinguishable.
++    Printable characters, backticks included, are kept as they are so a path reads the
++    same in the report as on disk. ``\x80`` through ``\xff`` represent undecodable bytes;
+     Unicode controls above ASCII use ``\uNNNN`` instead of sharing those escapes.
+     """
+     rendered: list[str] = []
+@@ -61,8 +62,6 @@ def display_text(value: str) -> str:
+         codepoint = ord(character)
+         if character == "\\":
+             rendered.append(r"\\")
+-        elif character == "`":
+-            rendered.append(r"\x60")
+         elif 0xDC80 <= codepoint <= 0xDCFF:
+             rendered.append(f"\\x{codepoint - 0xDC00:02x}")
+         elif character.isprintable():

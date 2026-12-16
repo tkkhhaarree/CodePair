@@ -837,6 +837,20 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   line shown in the diff, and not a repeat of ruff?); the eval (testing only: is it right? planted
   bug labels + an LLM judge). Pydantic checks shape, never correctness.
 
+### First real agent run (pr_23, 2026-12-16)
+
+- 2 steps: one `search_code`, then `submit_review` with the exact planted bug (schema.py:483, the
+  "same name, same module is skipped" rule in `class_registry.register`) and nothing else.
+  $0.023, about the same as M3 RAG on this PR; diff only missed this bug.
+- **Caching isn't free:** writing the cache costs 1.25x input, reading it 0.05x. The run wrote
+  ~6.5k tokens and read 3.4k once, so with 2 steps caching barely paid off; it pays from ~3-4 steps.
+  Read the per-call log (`logs/llm_calls.jsonl`) to see writes vs reads.
+- **LLM time != wall time:** the calls were ~1 min apart because `search_code` loaded the
+  embedding and reranker models on first use. The CLI now prints both.
+- **Can't tell yet what it saw:** one search, then a precise rule from another file. Either the
+  search returned that function, or the model knows public marshmallow (contamination). The trace
+  shows the calls, not their results; step 5 should check whether the needed chunks appeared.
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

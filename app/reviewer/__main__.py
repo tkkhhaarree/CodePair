@@ -8,6 +8,7 @@ python -m app.reviewer evals/prs/pr_23.diff --repo marshmallow --agent  (agent w
 import argparse
 import sys
 import textwrap
+import time
 
 from app.lint import PatchError
 from app.llm import LLMError
@@ -50,6 +51,7 @@ def main() -> int:
     pr = load_pr(args.diff)
     print(f"PR: {pr.title or '(no title)'}\n")
 
+    start = time.perf_counter()
     try:
         out = review_diff(pr.diff, pr.title, pr.description, repo=args.repo, agent=args.agent)
     except PatchError as e:
@@ -92,9 +94,13 @@ def main() -> int:
 
     log = out.log
     print(
-        f"\nModel: {log.model} (effort {log.effort})  |  tokens: {log.input_tokens} in "
-        f"(+{log.cache_read_tokens} cached) / {log.output_tokens} out  |  "
-        f"cost: ${log.cost_usd or 0:.4f}  |  {log.latency_s}s"
+        f"\nModel: {log.model} (effort {log.effort})  |  tokens in: {log.input_tokens} new, "
+        f"{log.cache_write_tokens} cache write, {log.cache_read_tokens} cache read  |  "
+        f"out: {log.output_tokens}  |  cost: ${log.cost_usd or 0:.4f}"
+    )
+    print(
+        f"Time: {time.perf_counter() - start:.1f}s in total, {log.latency_s}s of it waiting "
+        "for the LLM (the rest: ruff, tools, loading search models)"
     )
     return 0
 

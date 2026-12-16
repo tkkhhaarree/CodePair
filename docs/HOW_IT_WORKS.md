@@ -285,7 +285,40 @@ Reports: `review_2026-12-03_m2-diff-only-22.md`, `review_2026-12-03_m3-rag-22.md
 ### M4 reviewer agent (in progress)
 
 Instead of our code choosing the context (M3), the model chooses: it calls tools to look things up,
-and our code runs them. One agent step:
+and our code runs them.
+
+```
+M3:  our code picks chunks  ->  [PR + chunks]  ->  Claude (1 call)  ->  review
+
+M4:  [PR]  ->  Claude: "show me X"  ->  tools fetch chunks  ->  Claude: "show me Y"  ->  ...
+                                                         ->  Claude: submit_review  ->  review
+```
+
+Same index, same searches; the difference is who decides which chunks to look at.
+
+The full flow (prepare and finish = step 4, being wired into `review_diff`):
+
+1. **Prepare** (plain code): rebuild the repo as it looks after the PR in a temp folder
+   (`build_pr_tree`: base branch + `git apply` the diff), for `read_file`; run ruff on the changed
+   lines; first message = title + description + numbered diff + ruff findings (no related chunks).
+2. **Loop** (Claude decides, our code runs the tools):
+   1. send Claude the conversation so far + the tool list;
+   2. Claude asks for tools -> our code runs them (search tools read the M3 index = code BEFORE the
+      PR; `read_file` reads the temp folder = AFTER the PR) and adds the results -> back to 1;
+   3. Claude calls `submit_review` -> Pydantic checks it -> valid: done; invalid: the error goes
+      back to Claude to fix;
+   4. no tool calls, or a limit hit -> wrap-up: one last call, "submit now", only `submit_review`
+      offered.
+3. **Finish** (plain code): post-filter (drop comments on lines not in the diff, and ruff
+   repeats); return the review + steps + total cost. Every call is logged.
+
+Example (pr_25 style: `get_value` now calls `self.attribute(obj)` when `attribute` is callable):
+Claude gets the diff -> `find_usages("attribute")` -> sees `Schema._deserialize` / `set_value` ->
+`find_definition("_deserialize")` -> sees loading also uses `attribute` as a key -> `submit_review`
+with a comment on the changed line: "loading breaks when attribute is a callable". 3 calls, each
+re-sending the whole conversation (the repeated part cached).
+
+One agent step:
 
 ```
 conversation so far (UserText, AssistantTurn, ToolResults ...) + tool list

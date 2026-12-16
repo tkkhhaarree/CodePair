@@ -75,6 +75,14 @@ Python has no per-project packages by default, so without a venv everything inst
 - **Don't grow a list while looping over it:** `for x in xs: xs.append(...)` keeps going over the
   new items too (the loop runs to the list's *current* end). Collect into a separate list.
 - **A function with no `return` returns `None`** (= JS `undefined`).
+- **In-place methods return `None`:** `xs.append(x)`, `xs.sort()`, `d.update(...)` change the
+  object and return `None`, so `xs = xs.append(x)` replaces the list with `None` (the next
+  `.append` then crashes). Call them on their own line. Functions that build something new
+  (`sorted(xs)`, `s.upper()`) return the new value.
+- **Return the condition directly** (ruff SIM103): `return a >= b or c` instead of
+  `if a >= b or c: return True` / `return False`. A comparison already is `True`/`False`.
+- **`time.monotonic()`** = a clock that only moves forward (not changed by the system clock), for
+  measuring elapsed time: `time.monotonic() - started` = seconds since `started`.
 - **Keep `try` small:** wrap only the line that can raise, so a different bug with the same error
   type elsewhere isn't silently swallowed. `continue` = skip to the next loop item.
 - **`@dataclass(frozen=True)`** = a class that is just named fields, read-only after creation
@@ -549,6 +557,19 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   Some noise slips through (a local variable named like a repo function); that only adds junk
   candidates that the top-5 cut / reranker mostly drops. Dropping a NEEDED name is worse (the bug
   becomes uncatchable), so when unsure, keep the name.
+- **Where filtering happens:** `tsv` keeps all words of a chunk (Postgres only drops English stop
+  words like `the`, `if`, `for`, and stems the rest); Python keywords and built-ins are dropped
+  only when building queries from a diff (`identifiers()` + `reserved_words`).
+- **Picking within 300 lines ("slots"):** each query's best new chunk goes in first, then leftover
+  space is filled from the RRF-merged list. Plain RRF rewards chunks found by many queries, so the
+  one chunk only a single query finds (often the needed definition: 1/61) can lose to a noisy chunk
+  every query touches (~3/62). Slots guarantee each query a seat; the cost is that a noisy query
+  gets a seat too (an extra chunk is cheaper than a missed one).
+- **The queries never reach the LLM.** They are search strings for Postgres. The reviewer gets a
+  prompt: system prompt (rules) + user message (title, description, ruff findings, numbered diff,
+  and the queries' *results* as `<related_code>` blocks).
+- Reviews use hybrid without the reranker (up to 12 queries x 2.7 s would be too slow, and it barely
+  helped on code queries); the reranker serves the M4 `search_code` tool (one English query at a time).
 
 ### Merging two result lists: reciprocal rank fusion (step 4)
 
@@ -683,6 +704,18 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   `messages` list in the graph state. So cost grows per step (hence step/size limits and
   prompt caching) and a very long loop could outgrow the context window.
 
+### Words: model, agent, node, role
+
+- **The model (LLM):** Claude on Anthropic's servers; reads the conversation, decides the next
+  action, remembers nothing between calls.
+- **An agent** = model + tools + a loop where the model chooses what to do next. The M1/M3
+  reviewer is not one (one call, context chosen by our code); the M4 reviewer is.
+- **The `agent` node:** one box in our graph = one model call.
+- **"Reviewer" is a role,** set by the system prompt. The M5 developer agent will be the same model
+  with another role, other tools and its own graph; M6 connects the two in a parent graph.
+- **M3 vs M4:** same index and searches; the difference is who picks the chunks (our code, before
+  one call vs the model, on demand through tools).
+
 ### How an agent "calls a tool" (tool use)
 
 - **Tools are plain Python functions** (`app/tools/repo.py`). The model never runs code; it only
@@ -696,6 +729,16 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   person choosing which search to run. So the **descriptions are prompts**: say what each tool
   returns, which code version it shows, and when to use it. Vague descriptions = wrong tools.
 - The model can ask for several tools in one turn; we run them all and return all results.
+  `tool_calls` is a list (empty, one, or several). All the results go back in ONE `ToolResults`
+  message, matched by `call_id`; splitting them across messages teaches the model to stop calling
+  tools in parallel. Wrap-up answers every pending call ("not run") for the same reason.
+- **Who sends what:** no human in the loop. Our graph builds every message (the PR, tool results,
+  "invalid review" errors, the wrap-up note) and `call_with_tools` sends the WHOLE list to the API
+  each step. To the model all of it arrives from the "user" side, so it can't tell a tool result
+  from PR text except by type: that's why tool results are untrusted too.
+- **`read_file` can read any file of the repo as it would look after the PR** (not only changed
+  files), 200 lines per call, inside the repo only, and only when the model asks. Typical pattern:
+  search the index (before the PR) to find a place, then `read_file` for its new version.
 - **Two views of the code:** `read_file` shows the PR's version (base + diff, rebuilt in a temp
   folder); `find_*` / `search_code` show the index = code *before* the PR. Each result's header
   says which, so the agent doesn't mix up line numbers (comments must use NEW line numbers) and
@@ -762,6 +805,27 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   arguments (`{"name": "x"}` -> `f(name="x")`); a wrong key raises `TypeError`, which we turn into
   an error result. **Dependency injection:** `build_graph(..., llm=call_with_tools)` lets tests pass
   a fake LLM, so the whole loop is tested with no API calls.
+- **State is a dict:** read it with `state["steps"]`, not `state.steps` (a `TypedDict` is only a
+  type hint over a plain dict). LangGraph also accepts a Pydantic model or dataclass as state
+  (then dot access works); we use `TypedDict` because it's what the LangGraph docs use and nodes
+  return plain dicts anyway. Objects *inside* it use dots: `state["messages"][-1].tool_calls`.
+- **`state["messages"]`** = the whole conversation, oldest first, alternating: `UserText` (the PR),
+  then `AssistantTurn`, `ToolResults`, `AssistantTurn`, ... Right after the agent node, `[-1]` is
+  always the model's latest turn.
+- **Why a graph, not a `while` loop:** the flow is visible (the diagram is the code structure),
+  each node is small and testable, and M6 reuses the idea: each agent is a graph, and the
+  developer <-> reviewer loop is a parent graph.
+- **`submit_review` vs `wrap_up`:** `submit_review` is a tool, the model's way to hand over the
+  final review (a clear "done" signal + structured, validated arguments). `wrap_up` is a node, our
+  fallback route when the model stops or hits a limit: it still gets the answer through
+  `submit_review` (the only tool offered). Wrap-up is not guaranteed (a tool call can't be forced);
+  if it fails there's no review. Alternatives: plain text at the end (fragile to parse, or one more
+  call); structured output on every call (works, but retries need our own handling); always ending
+  through wrap-up (one extra call on every review).
+- **Three checks on a review, each for something different:** Pydantic (every review: is it
+  well-formed? fields, types, allowed values); the post-filter (every review: is each comment on a
+  line shown in the diff, and not a repeat of ruff?); the eval (testing only: is it right? planted
+  bug labels + an LLM judge). Pydantic checks shape, never correctness.
 
 ### LangChain vs LangGraph
 
@@ -808,3 +872,13 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   only the eval runs.
 - Labels can be wrong too (the pr_23 test-data mistake), so they are fixed in git and the affected
   PR re-run, with a note in the report.
+- **In real life there is no answer key for a new PR.** The eval is a test bench used *before*
+  shipping (like a unit test suite: a change that drops recall isn't shipped), assuming the test set
+  looks like real work. Live PRs only give **proxies**: 👍/👎 on comments (M9), whether the author
+  fixed the commented line, bugs found after the merge, and small hand-labelled samples.
+- **Why the review eval doesn't apply the reviewer's `suggested_fix` and run tests:** the fix is
+  text, not a patch (turning it into code needs another LLM step, which we'd then be testing too);
+  finding a bug and fixing it are different skills (a correct finding with a weak or missing fix
+  would score as a miss); and running code needs the sandbox (M5). The idea itself is right: in M6
+  the developer agent turns comments into real changes and **hidden tests** judge the result. A
+  possible add-on after M6: comment -> patch -> sandbox -> does the bug's proof test now pass?

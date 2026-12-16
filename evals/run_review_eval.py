@@ -3,6 +3,7 @@
     python -m evals.run_review_eval --label m1-baseline
     python -m evals.run_review_eval --label try --prs pr_01 pr_04     (only some PRs)
     python -m evals.run_review_eval --label m3-rag --repo marshmallow  (+ related code, M3)
+    python -m evals.run_review_eval --label m4-agent --repo marshmallow --agent  (agent, M4)
 
 Per PR:
   1. review_diff() -> comments (the reviewer sees only diff + title + description)
@@ -12,7 +13,9 @@ Per PR:
                 ("real problem?").
 Recall is also split by bugs that need code outside the diff (`needs_other_files`): that is where
 related code should help. With --repo, each PR also records whether a labelled needed chunk
-reached the prompt (`needed_chunks`; read here only, never passed to the reviewer).
+reached the prompt (`needed_chunks`; read here only, never passed to the reviewer). With
+--agent, it records instead whether the agent's tool results showed a needed chunk, and at which
+step (evals/trace.py), plus its steps, tool calls and wrap-ups.
 Then totals -> recall, precision, false alarms on clean PRs, cost and latency (mean, p95),
 printed and saved to docs/eval/review_<date>_<label>.md and .json.
 """
@@ -24,14 +27,18 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
+from app.db import connect
 from app.diff import format_for_llm, parse_diff
 from app.lint import PatchError
 from app.llm import LLMError
+from app.reviewer.agent import AgentResult
 from app.reviewer.load import load_pr
 from app.reviewer.review import review_diff
+from app.schemas import AssistantTurn
 from evals.judge import _settings as judge_settings
 from evals.judge import judge_real_problem, judge_same_bug
 from evals.metrics import mean, p95, precision, recall
+from evals.trace import needed_seen
 
 PRS_DIR = Path("evals/prs")
 REPORT_DIR = Path("docs/eval")
@@ -69,10 +76,39 @@ class PRResult:
     context_lines: int = 0
     context_seconds: float = 0.0
     needed_in_context: bool | None = None  # None = no needed_chunks labels, or no --repo
+    agent_steps: int = 0  # agent mode: LLM calls made
+    wrapped_up: bool | None = None  # agent mode: ended by the wrap-up call
+    agent_calls: list[str] = field(default_factory=list)  # agent mode: tool calls, per step
+    needed_seen_at: dict[str, int] = field(default_factory=dict)  # needed chunk id -> step seen
     error: str | None = None
 
 
-def evaluate_pr(meta_path: Path, repo: str | None = None) -> PRResult:
+def chunk_ranges(repo: str, ids: list[str]) -> dict[str, tuple[int, int]]:
+    """Line ranges of the given chunks in the index (the needed chunks of a PR)."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, start_line, end_line FROM chunks WHERE repo = %s AND id = ANY(%s)",
+            (repo, ids),
+        ).fetchall()
+    return {r["id"]: (r["start_line"], r["end_line"]) for r in rows}
+
+
+def record_agent(result: PRResult, run: AgentResult, needed: list[str], repo: str) -> None:
+    """Agent mode: steps, wrap-up, the calls of each step, and which needed chunks it saw."""
+    result.agent_steps = run.steps
+    result.wrapped_up = run.wrapped_up
+    for turn in (m for m in run.messages if isinstance(m, AssistantTurn)):
+        names = [
+            c.name if c.name == "submit_review" else f"{c.name}({', '.join(map(repr, c.args.values()))})"
+            for c in turn.tool_calls
+        ]
+        result.agent_calls.append(", ".join(names) or "(no tool calls)")
+    if needed:
+        result.needed_seen_at = needed_seen(run.messages, chunk_ranges(repo, needed))
+        result.needed_in_context = bool(result.needed_seen_at)
+
+
+def evaluate_pr(meta_path: Path, repo: str | None = None, agent: bool = False) -> PRResult:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     bugs = meta.get("bugs", [])
     result = PRResult(pr_id=meta["id"], clean=meta.get("clean", False), bugs_total=len(bugs))
@@ -82,7 +118,7 @@ def evaluate_pr(meta_path: Path, repo: str | None = None) -> PRResult:
     pr = load_pr(meta_path.with_suffix(".diff"))
     start = time.perf_counter()  # a stopwatch: seconds, only differences are meaningful
     try:
-        out = review_diff(pr.diff, pr.title, pr.description, repo=repo)
+        out = review_diff(pr.diff, pr.title, pr.description, repo=repo, agent=agent)
     except (PatchError, LLMError) as e:
         result.error = f"reviewer: {type(e).__name__}: {e}"
         if isinstance(e, LLMError):
@@ -100,6 +136,9 @@ def evaluate_pr(meta_path: Path, repo: str | None = None) -> PRResult:
         needed = {n for b in bugs for n in b.get("needed_chunks", [])}
         if needed:
             result.needed_in_context = any(c.id in needed for c in out.context.chunks)
+    if out.agent is not None:
+        needed_ids = sorted({n for b in bugs for n in b.get("needed_chunks", [])})
+        record_agent(result, out.agent, needed_ids, repo or "")
 
     files = parse_diff(pr.diff)
     matched: dict[int, tuple[int, str]] = {}  # comment index -> (bug index, judge reason)
@@ -168,6 +207,8 @@ def summarise(results: list[PRResult]) -> dict:
         "context_seconds_mean": mean([r.context_seconds for r in ok]),
         "needed_in_context": sum(r.needed_in_context is True for r in ok),
         "needed_labelled": sum(r.needed_in_context is not None for r in ok),
+        "agent_steps_mean": mean([r.agent_steps for r in ok if r.agent_steps]),
+        "agent_wrapped_up": sum(r.wrapped_up is True for r in ok),
         "judge_cost_total": sum(r.judge_cost for r in results),
         "total_cost": sum(r.reviewer_cost + r.judge_cost for r in results),
     }
@@ -185,7 +226,9 @@ def _needed(x: bool | None) -> str:
     return "-" if x is None else ("yes" if x else "NO")
 
 
-def render_markdown(label: str, results: list[PRResult], s: dict, repo: str | None) -> str:
+def render_markdown(
+    label: str, results: list[PRResult], s: dict, repo: str | None, agent: bool = False
+) -> str:
     first_ok = next((r for r in results if r.error is None), None)  # first match, or None
     judge_model, judge_effort = judge_settings()
     lines = [
@@ -195,7 +238,12 @@ def render_markdown(label: str, results: list[PRResult], s: dict, repo: str | No
             f"Reviewer: {first_ok.model if first_ok else '?'} "
             f"(effort {first_ok.effort if first_ok else '?'})  |  "
             f"Judge: {judge_model} (effort {judge_effort})  |  Line tolerance: +-{LINE_TOLERANCE}"
-            f"  |  Related code: {f'from index {repo!r}' if repo else 'none (diff only)'}"
+            f"  |  Related code: "
+            + (
+                f"agent with tools on index {repo!r} (PR only up front)"
+                if agent
+                else (f"from index {repo!r}" if repo else "none (diff only)")
+            )
         ),
         "",
         "## Summary",
@@ -213,7 +261,8 @@ def render_markdown(label: str, results: list[PRResult], s: dict, repo: str | No
         f"| Review latency per PR, whole pipeline (mean / p95) | {_num(s['review_latency_mean'], '.1f')}s / {_num(s['review_latency_p95'], '.1f')}s |",
         f"| ...of which the LLM call (mean / p95) | {_num(s['llm_latency_mean'], '.1f')}s / {_num(s['llm_latency_p95'], '.1f')}s |",
         f"| Related code per PR (mean lines / mean s) | {_num(s['context_lines_mean'], '.0f')} / {_num(s['context_seconds_mean'], '.1f')}s |",
-        f"| Needed chunk reached the prompt | {s['needed_in_context']}/{s['needed_labelled']} labelled PRs |",
+        f"| Needed chunk {'seen by the agent' if agent else 'reached the prompt'} | {s['needed_in_context']}/{s['needed_labelled']} labelled PRs |",
+        f"| Agent steps per PR (mean) / wrap-ups | {_num(s['agent_steps_mean'], '.1f')} / {s['agent_wrapped_up']} |",
         f"| Judge cost (total) | ${s['judge_cost_total']:.4f} |",
         f"| Total cost of this run | ${s['total_cost']:.4f} |",
         "",
@@ -229,6 +278,13 @@ def render_markdown(label: str, results: list[PRResult], s: dict, repo: str | No
             f"{len(r.comments)} ({real}) | {r.context_lines} ({_needed(r.needed_in_context)}) | {r.reviewer_cost:.4f} | {r.review_latency:.1f}s ({r.llm_latency:.1f}s) | "
             f"{r.error or ''} |"
         )
+    if agent:
+        lines += ["", "## Agent runs", ""]
+        for r in results:
+            seen = ", ".join(f"{cid.split('::')[1]} @ step {step}" for cid, step in r.needed_seen_at.items())
+            wrap = " (wrap-up)" if r.wrapped_up else ""
+            lines.append(f"- **{r.pr_id}**: {r.agent_steps} steps{wrap}; needed seen: {seen or '-'}")
+            lines += [f"  {i}. {calls}" for i, calls in enumerate(r.agent_calls, start=1)]
     lines += ["", "## Comments", ""]
     for r in results:
         for c in r.comments:
@@ -244,7 +300,10 @@ def main() -> None:
     parser.add_argument("--label", required=True, help="name of this run, e.g. m1-baseline")
     parser.add_argument("--prs", nargs="*", help="only these PR ids, e.g. pr_01 pr_04")
     parser.add_argument("--repo", help="indexed repo to add related code from, e.g. marshmallow")
+    parser.add_argument("--agent", action="store_true", help="reviewer agent with tools (needs --repo)")
     args = parser.parse_args()
+    if args.agent and not args.repo:
+        parser.error("--agent needs --repo")
 
     meta_paths = sorted(PRS_DIR.glob("pr_*.json"))
     if args.prs:
@@ -253,19 +312,25 @@ def main() -> None:
     results = []
     for path in meta_paths:
         print(f"{path.stem} ...", end=" ", flush=True)
-        r = evaluate_pr(path, args.repo)
+        r = evaluate_pr(path, args.repo, args.agent)
         status = r.error or f"bugs {r.bugs_caught}/{r.bugs_total}, comments {len(r.comments)}"
         print(status)
         results.append(r)
 
     s = summarise(results)
-    report = render_markdown(args.label, results, s, args.repo)
+    report = render_markdown(args.label, results, s, args.repo, args.agent)
     print("\n" + report)
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     base = REPORT_DIR / f"review_{date.today().isoformat()}_{args.label}"
     base.with_suffix(".md").write_text(report, encoding="utf-8")
-    raw = {"label": args.label, "repo": args.repo, "summary": s, "prs": [asdict(r) for r in results]}
+    raw = {
+        "label": args.label,
+        "repo": args.repo,
+        "agent": args.agent,
+        "summary": s,
+        "prs": [asdict(r) for r in results],
+    }
     base.with_suffix(".json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
     print(f"saved {base}.md and .json")
 

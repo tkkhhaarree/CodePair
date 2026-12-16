@@ -119,7 +119,8 @@ totals -> recall, precision, false alarms on clean PRs, cost + latency (mean, p9
 |---|---|
 | `evals/judge.py` | (bug or comment + diff excerpt) -> `JudgeVerdict` (reason first, then yes/no). Model and effort from `JUDGE_MODEL` / `JUDGE_EFFORT`, separate from the reviewer's |
 | `evals/metrics.py` | `recall`, `precision`, `mean`, `p95` (nearest-rank); each returns None when there is nothing to measure |
-| `evals/run_review_eval.py` | `python -m evals.run_review_eval --label NAME [--prs pr_01 ...]` -> per-PR results, summary, saved report |
+| `evals/run_review_eval.py` | `python -m evals.run_review_eval --label NAME [--prs pr_01 ...] [--repo marshmallow [--agent]]` -> per-PR results, summary, saved report. `--agent` adds steps, wrap-ups, each step's tool calls, and whether the agent's tool results showed a labelled needed chunk (and at which step) |
+| `evals/trace.py` | `needed_seen(messages, needed)` -> {needed chunk id: step first seen}, from the agent's tool results (index chunk headers, or `read_file` lines covering at least half the chunk). Eval only: separates "saw the code" from "knew it from memory" |
 
 ### M2 baseline (m1-baseline-v2, single-pass reviewer, diff only)
 

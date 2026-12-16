@@ -851,6 +851,25 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   search returned that function, or the model knows public marshmallow (contamination). The trace
   shows the calls, not their results; step 5 should check whether the needed chunks appeared.
 
+### Did the agent see the code? (`evals/trace.py`, step 5)
+
+- `needed_seen` walks the conversation: each `AssistantTurn` is step+1; each tool result is
+  scanned for needed chunks; the first step a chunk shows up is kept.
+- `chunks_in(output, needed)` scans one tool result's text, in two ways:
+  - index tools label each chunk (`--- path lines a-b (qualname) ---`), so read the label;
+  - `read_file` has no labels, only numbered lines, so it counts if the lines shown cover
+    at least half of a needed chunk in the same file.
+- Syntax used there:
+  - `findall` with 2 groups returns a list of tuples: `[("src/a.py", "Foo.bar"), ...]`,
+    so `for path, qualname in ...` unpacks each one.
+  - `.match()` tries only at the start of the text and returns a match object or `None`;
+    `if m:` checks for "found"; `m.group(1)` is the first `( )` part.
+  - `"./src/a.py".removeprefix("./")` gives `"src/a.py"` (unchanged if the prefix isn't there).
+  - `range(start, end + 1)`: the end is excluded, so +1 includes the last line.
+  - Sets: `a & b` = items in both (intersection); `dict.keys()` acts like a set, so
+    `found & needed.keys()` keeps only the ids that are in `needed`.
+  - `covered * 2 >= total` is "at least half" without dividing (no float rounding).
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

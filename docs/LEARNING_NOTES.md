@@ -870,6 +870,16 @@ log usage -> check `stop_reason` -> validate with Pydantic.
     `found & needed.keys()` keeps only the ids that are in `needed`.
   - `covered * 2 >= total` is "at least half" without dividing (no float rounding).
 
+### What the first agent eval taught (step 5, 8 PRs)
+
+- Same recall as diff only (4/6), but 2 of the 4 catches came without fetching the needed code:
+  the model remembered public marshmallow. Measuring *what the agent saw* is what exposed this;
+  the score alone would have looked like "tools work".
+- Agents can be lazy: ~2 steps of 8 allowed; one PR submitted with no tool call. Freedom to
+  explore doesn't mean it will explore.
+- 6 bugs, one run: differences of 1 bug are noise. Small evals answer "does it work, roughly what
+  does it cost", not "which is better".
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

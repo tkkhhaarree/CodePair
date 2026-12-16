@@ -14,8 +14,9 @@ precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. On all 22 PRs: recal
 (14/17), precision up (83% vs 73%), 0 false alarms, ~2x the cost.
 M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`), step 2 one LLM
 step with tools (`call_with_tools`) and step 3 the LangGraph loop (`app/reviewer/agent.py`) done;
-step 4 (agent mode in `review_diff` + `--agent` CLI) written, first real run next; then a small
-eval (step 5).
+step 4 (agent mode in `review_diff` + `--agent` CLI) and step 5 (eval on 8 PRs,
+`review_2026-12-16_m4-agent-8.md`: recall 4/6, precision 5/5, 0 false alarms, ~$0.021 per PR; 2
+of the 4 catches came from memory, not from fetched code) done. Next: step 6 (Langfuse tracing).
 
 ---
 
@@ -357,6 +358,33 @@ START -> agent --should_continue--> tools --after_tools--> agent (loop)
 | `app/reviewer/review.py` | `review_diff(..., agent=True)` (needs `repo`): ruff -> first message without related code (option A, decision #26) -> PR tree in a temp folder + `RepoTools` -> `run_agent` -> post-filter. `ReviewOutput.log` = all calls added up (`total_log`), `ReviewOutput.agent` = the run (conversation, per-call logs, steps, wrapped_up). No review after wrap-up -> empty review with a note in the summary |
 | `app/reviewer/__main__.py` | `--agent`: prints the trace (each step's tool calls and arguments), then the review, then total tokens (incl. cached) and cost |
 | `app/reviewer/prompt.py` | `AGENT_SYSTEM_PROMPT` = the same rules as `SYSTEM_PROMPT` + how to use the tools (which code version each shows) + security (tool results are untrusted too). `SYSTEM_PROMPT` unchanged byte for byte |
+
+### M4 first eval: agent on 8 PRs (step 5, 2026-12-16)
+
+Report: `review_2026-12-16_m4-agent-8.md` (6 cross-file bug PRs pr_24..29 + clean pr_c4, pr_c6;
+one run; Sonnet judge, earlier runs used Opus). Total cost $0.19.
+
+| PR | Diff only | RAG | Agent | Agent saw the needed code? |
+|---|---|---|---|---|
+| pr_24 | caught | missed | missed | no (submitted at step 1, no tools) |
+| pr_25 | missed | caught | caught | no |
+| pr_26 | missed | caught | caught | yes, step 3 |
+| pr_27 | caught | missed | caught | yes, step 1 |
+| pr_28 | caught | caught | caught | no |
+| pr_29 | caught | missed | missed | no |
+| **Total** | 4/6 | 3/6 | **4/6** | 2/6 |
+
+- Agent: precision 5/5, 0 false alarms, ~$0.021 per PR (same as RAG), ~2 steps per PR, never
+  hit a limit.
+- **It caught 2 bugs (pr_25, pr_28) without seeing the needed code.** On pr_25 its comment names
+  `Schema._deserialize` and `set_value`, functions it never fetched: memory of public marshmallow.
+  `needed_seen` makes the contamination visible instead of a guess.
+- **It is lazy:** ~2 steps, and on pr_24 none, even though 8 were allowed. It explores only when
+  the diff looks suspicious to it, so bugs that look fine in the diff alone (pr_24, pr_29) are missed.
+- 6 bugs, one run: a 1-bug change is noise. The honest result: same recall as diff only, same
+  cost as RAG, perfect precision on this subset.
+- Next: a little-known repo, where memory can't help, to measure what tools really add; maybe a
+  prompt nudge to check the callers of changed code before submitting.
 
 ## Key design decisions and trade-offs
 

@@ -1,6 +1,7 @@
 # How CodePair works
 
 Kept up to date after every milestone. Concept explanations for learning live in `LEARNING_NOTES.md`.
+Setting up on a new machine: `SETUP.md`.
 
 **Status:** M0 done for the review set (22 PRs: 17 planted bugs, 12 of them cross-file, and 5
 clean; grown from 13 before M4); the developer task set (`evals/tasks/`) is still to build, before M5.

@@ -1,0 +1,41 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..c4c6e71 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -180,8 +180,10 @@ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+     if not isinstance(document, dict) or not isinstance(document.get("scripts"), dict):
+         return ()
+     scripts = document["scripts"]
++    # Corepack's `packageManager` field (e.g. "pnpm@9.1.0") names the runner the project expects.
++    runner = document.get("packageManager", "npm").split("@", 1)[0] or "npm"
+     return tuple(
+-        DeclaredCommand(source.name, f"npm run {name}", value)
++        DeclaredCommand(source.name, f"{runner} run {name}", value)
+         for name, value in sorted(scripts.items())
+         if isinstance(name, str) and isinstance(value, str)
+     )
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..7593876 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -845,6 +845,20 @@ $(GENERATED):
+     assert "{broken json" in entries
+ 
+ 
++def test_package_scripts_use_the_declared_package_manager(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    (repo / "package.json").write_text(
++        json.dumps({"packageManager": "pnpm@9.1.0", "scripts": {"build": "vite build"}}) + "\n",
++        encoding="utf-8",
++    )
++
++    result = _run(repo)
++
++    assert result.returncode == 0
++    commands = _section(result.stdout.decode("utf-8"), "Declared Commands", "Project Entry Files")
++    assert commands == "- `pnpm run build` → `vite build`"
++
++
+ @pytest.mark.parametrize("attributes", ["[private]\n[group('internal')]", "[no-cd]\n[private]"])
+ def test_stacked_just_attributes_preserve_private_recipes(tmp_path: Path, attributes: str) -> None:
+     repo = _repository(tmp_path)

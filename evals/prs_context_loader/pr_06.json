@@ -1,0 +1,22 @@
+{
+  "id": "pr_06",
+  "branch": "pr-06-lowercase-makefile",
+  "title": "Entry files: accept lowercase makefile, with GNU make's precedence",
+  "description": "GNU make reads `makefile` before `Makefile`. Mirror that like we already do for justfile/Justfile, so projects with a lowercase makefile get their entry file shown.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/collect.py",
+      "line": 150,
+      "category": "logic-bug",
+      "description": "_selected_entry_specs now yields an entry named \"makefile\", and _COMMAND_ENTRY_NAMES gives it the 256 KiB command scan, but _collect_commands (same file, outside the hunk) only parses targets when source.name == \"Makefile\". A project with a lowercase makefile now shows the file under Project Entry Files but lists none of its targets under Declared Commands (e.g. no `make build`). The justfile precedent handles both names in _collect_commands ({\"justfile\", \"Justfile\"}); makefile was not added there. On case-insensitive filesystems (macOS) the lowercase name is picked even for a `Makefile`, so its commands disappear too. Fix: parse make targets for both names in _collect_commands.",
+      "needs_other_files": false,
+      "needed_chunks": [
+        "context_loader/collect.py::_collect_commands"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_06.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_06_fix.diff"
+}

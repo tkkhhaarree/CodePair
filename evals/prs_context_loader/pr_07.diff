@@ -1,0 +1,85 @@
+diff --git a/README.md b/README.md
+index bab8e0e..f9f011d 100644
+--- a/README.md
++++ b/README.md
+@@ -113,7 +113,7 @@ escapes); symlinks are normalized and the discovered root is reported as `canoni
+ paths, non-Git directories, regular files, and bare repositories are rejected in every mode.
+ 
+ `--focus` and `--path` are optional, bounded selection signals for the root `AGENTS.md`. `--path`
+-must be repository-relative. The collector does not retain either input in output or audit data.
++must be repository-relative, or an absolute path inside `--repo`. The collector does not retain either input in output or audit data.
+ Calls that omit both options remain valid and use the conservative fallback described in
+ [Supported Root Files](https://github.com/xuanheng-tech/context-loader/blob/HEAD/docs/reference.md#supported-root-files).
+ Each value option (`--repo`, `--focus`, `--path`, `--format`, `--layout`) may be supplied once;
+diff --git a/context_loader/cli.py b/context_loader/cli.py
+index c50191a..ec52696 100644
+--- a/context_loader/cli.py
++++ b/context_loader/cli.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++import os
+ import sys
+ from collections.abc import Sequence
+ 
+@@ -64,7 +65,10 @@ def _parser() -> argparse.ArgumentParser:
+         "--path",
+         dest="target_path",
+         action=_OnceAction,
+-        help="optional repository-relative target path used for AGENTS section selection",
++        help=(
++            "optional target path used for AGENTS section selection: repository-relative, "
++            "or absolute inside --repo"
++        ),
+     )
+     parser.add_argument(
+         "--format",
+@@ -92,11 +96,16 @@ def _parser() -> argparse.ArgumentParser:
+ def main(argv: Sequence[str] | None = None) -> int:
+     try:
+         arguments = _parser().parse_args(argv)
++        target_path = arguments.target_path
++        if target_path is not None and os.path.isabs(target_path):
++            # Editors and agent harnesses usually hold absolute paths. Selection works on
++            # repository-relative paths, so convert one that points inside --repo.
++            target_path = os.path.relpath(target_path, arguments.repo)
+         result = load_project_context(
+             arguments.repo,
+             require_repository_root=arguments.format == "markdown",
+             focus=arguments.focus,
+-            path=arguments.target_path,
++            path=target_path,
+             include_nested_context=arguments.format != "markdown",
+             layout=arguments.layout,
+         )
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..8a7ac15 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -244,6 +244,25 @@ def test_optional_focus_and_path_select_late_agents_section_without_breaking_leg
+     assert "focus_match" in focused.stdout.decode("utf-8")
+ 
+ 
++def test_absolute_path_inside_the_repository_selects_like_a_relative_one(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    (repo / "AGENTS.md").write_text(
++        "# Demo\n\n## Core\ncore\n\n"
++        "## Unrelated Commands\n"
++        + ("build lint command\n" * 500)
++        + "\n## Vendor Cloud Notes\nLATE_VENDOR_GATE\n",
++        encoding="utf-8",
++    )
++    target = "scripts/vendor_cloud/adapter_probe.py"
++
++    relative = _run(repo, path=target)
++    absolute = _run(repo, path=os.fspath(repo / target))
++
++    assert relative.returncode == absolute.returncode == 0
++    assert "LATE_VENDOR_GATE" in relative.stdout.decode("utf-8")
++    assert absolute.stdout == relative.stdout
++
++
+ @pytest.mark.parametrize(
+     ("focus", "path"),
+     [("x" * 1_025, None), (None, "/absolute/target.py"), (None, "../outside.py")],

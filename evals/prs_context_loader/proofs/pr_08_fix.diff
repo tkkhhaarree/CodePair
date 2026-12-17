@@ -1,0 +1,12 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index ba1f7e0..11ed413 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -79,6 +79,7 @@ _SELECTION_REASON_ORDER = (
+     "head",
+     "focus_match",
+     "path_match",
++    "exact_path",
+     "parent_context",
+     "budget_fallback",
+ )

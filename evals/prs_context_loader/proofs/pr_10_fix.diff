@@ -1,0 +1,14 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index c4c6e71..8d2953d 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -181,7 +181,8 @@ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+         return ()
+     scripts = document["scripts"]
+     # Corepack's `packageManager` field (e.g. "pnpm@9.1.0") names the runner the project expects.
+-    runner = document.get("packageManager", "npm").split("@", 1)[0] or "npm"
++    manager = document.get("packageManager")
++    runner = (manager.split("@", 1)[0] if isinstance(manager, str) else "") or "npm"
+     return tuple(
+         DeclaredCommand(source.name, f"{runner} run {name}", value)
+         for name, value in sorted(scripts.items())

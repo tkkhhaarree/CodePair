@@ -1,0 +1,23 @@
+diff --git a/context_loader/cli.py b/context_loader/cli.py
+index ec52696..6cef513 100644
+--- a/context_loader/cli.py
++++ b/context_loader/cli.py
+@@ -9,7 +9,7 @@ from collections.abc import Sequence
+ 
+ from . import __version__
+ from .application import load_project_context, render_json
+-from .git import ContextLoaderError
++from .git import ContextLoaderError, discover_repository
+ 
+ 
+ class SafeArgumentParser(argparse.ArgumentParser):
+@@ -100,7 +100,8 @@ def main(argv: Sequence[str] | None = None) -> int:
+         if target_path is not None and os.path.isabs(target_path):
+             # Editors and agent harnesses usually hold absolute paths. Selection works on
+             # repository-relative paths, so convert one that points inside --repo.
+-            target_path = os.path.relpath(target_path, arguments.repo)
++            root = discover_repository(arguments.repo).canonical_root
++            target_path = os.path.relpath(os.path.realpath(target_path), root)
+         result = load_project_context(
+             arguments.repo,
+             require_repository_root=arguments.format == "markdown",

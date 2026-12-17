@@ -1,0 +1,48 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index d3081e8..034254e 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -194,6 +194,7 @@ def render_agents_selection_audit(audit: AgentsSelectionAudit) -> str:
+         f"- Source: `{audit.source}`",
+         f"- Selected source characters: `{audit.chars_selected}`",
+         f"- Omitted source characters: `{audit.chars_omitted}`",
++        f"- Total source characters: `{audit.chars_selected + audit.chars_omitted}`",
+         f"- Selection truncated: `{'true' if audit.truncated else 'false'}`",
+         "",
+         "Selected AGENTS sections (rule text loaded):",
+diff --git a/docs/reference.md b/docs/reference.md
+index 6b8fdf0..51a0640 100644
+--- a/docs/reference.md
++++ b/docs/reference.md
+@@ -185,7 +185,8 @@ remain eligible. For long instructions, use terms from the actual headings or ru
+ the omitted-heading index before assuming a rule is absent.
+ 
+ `Omitted source characters` is measured against the whole normalized source, so a bounded source
+-scan that ends before EOF still reports the characters it could not select.
++scan that ends before EOF still reports the characters it could not select. `Total source
++characters` is their sum, so a reader can see how much of the file was loaded at a glance.
+ 
+ ## Limits
+ 
+diff --git a/tests/test_agents_selection.py b/tests/test_agents_selection.py
+index 8b592ef..65825e6 100644
+--- a/tests/test_agents_selection.py
++++ b/tests/test_agents_selection.py
+@@ -224,6 +224,17 @@ def test_short_path_component_selects_a_late_heading(
+     assert "path_match" in _entry(source, heading).reasons
+ 
+ 
++def test_audit_reports_total_source_characters(tmp_path: Path) -> None:
++    content = "# Demo\n\n## Large Unrelated\n" + "unrelated filler line\n" * 1000
++
++    source = _collect(tmp_path, content)
++
++    assert source.selection is not None
++    audit = render_agents_selection_audit(source.selection)
++    assert f"- Total source characters: `{len(content)}`" in audit
++    assert _aggregate(source) <= AGENTS_LIMIT_BYTES
++
++
+ def test_short_focus_also_matches_section_bodies(tmp_path: Path) -> None:
+     content = (
+         "# Demo\n\n## Large Unrelated\n"

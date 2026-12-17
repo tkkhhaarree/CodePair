@@ -1,0 +1,22 @@
+{
+  "id": "pr_09",
+  "branch": "pr-09-audit-total",
+  "title": "AGENTS audit: show the total source size next to selected/omitted",
+  "description": "Add a `Total source characters` line to the selection audit so a reader sees at a glance how much of AGENTS.md was loaded.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/agents.py",
+      "line": 197,
+      "category": "logic-bug",
+      "description": "_select_agents_content decides which focus-matched sections fit the 16 KiB AGENTS budget with minimum_cost, which renders the audit once with chars_selected = chars_omitted = 0 and then adds len(str(chars)) + len(str(omitted)) - 2, i.e. it assumes those are the only variable-width numbers in the audit. The new line prints a third number (the total, typically 5 digits) that the estimate counts as \"0\", so it under-estimates by up to ~6 bytes. A section can then be admitted that does not really fit; _fit_agents_index finds no index entry to drop, raises, and the whole selection collapses to the 4 KiB head fallback: every focus-matched section is lost (e.g. 11 selected sections become 1). Fix: count the total's digits in minimum_cost (or keep the audit's numbers in sync with the estimate).",
+      "needs_other_files": false,
+      "needed_chunks": [
+        "context_loader/agents.py::_select_agents_content"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_09.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_09_fix.diff"
+}

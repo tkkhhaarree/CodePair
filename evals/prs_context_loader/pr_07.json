@@ -1,0 +1,25 @@
+{
+  "id": "pr_07",
+  "branch": "pr-07-absolute-path",
+  "title": "CLI: accept an absolute --path inside the repository",
+  "description": "Editors and agent harnesses usually hold absolute file paths. Convert an absolute --path to a repository-relative one before AGENTS section selection, instead of rejecting it.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/cli.py",
+      "line": 103,
+      "category": "logic-bug",
+      "description": "The absolute --path is made relative to arguments.repo, but selection expects a path relative to the repository ROOT. In the json and json-compact formats --repo may be any directory inside the worktree (git._discover_repository returns the discovered canonical_root separately), and a symlinked --repo is resolved there too. So `--repo /r/docs --format json --path /r/pkg/x.py` becomes \"../pkg/x.py\" and is rejected with exit 2 (\"path must be repository-relative without '..'\"), and a file under --repo gets a path missing its leading directories, so path matching selects the wrong sections. Fix: resolve the repository root (discover_repository(...).canonical_root) and compute the path relative to it, after resolving symlinks.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/git.py::_discover_repository"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/git.py",
+    "context_loader/application.py"
+  ],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_07.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_07_fix.diff"
+}

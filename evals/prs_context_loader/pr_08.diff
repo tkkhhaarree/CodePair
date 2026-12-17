@@ -1,0 +1,53 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index d3081e8..ba1f7e0 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -344,6 +344,9 @@ def _section_relevance(
+     if exact_path or path_heading or path_body:
+         reasons.add("path_match")
+         score += (10 if exact_path else 0) + 5 * len(path_heading) + 2 * len(path_body)
++    if exact_path:
++        # Tell the reader this section names the target file itself, not just similar words.
++        reasons.add("exact_path")
+     return score, frozenset(reasons)
+ 
+ 
+diff --git a/docs/reference.md b/docs/reference.md
+index 6b8fdf0..e7a9872 100644
+--- a/docs/reference.md
++++ b/docs/reference.md
+@@ -181,7 +181,8 @@ Two distinct eligible focus terms in the same section body can select that secti
+ heading does not contain them; a single incidental body term is not enough on its own. Heading
+ terms keep their stronger weighting. Generic directory components such as `packages`,
+ `data` and `research` are ignored as path terms; exact path occurrences and specific components
+-remain eligible. For long instructions, use terms from the actual headings or rule text and inspect
++remain eligible. A section containing the exact `--path` is also marked `exact_path` in the
++selection audit. For long instructions, use terms from the actual headings or rule text and inspect
+ the omitted-heading index before assuming a rule is absent.
+ 
+ `Omitted source characters` is measured against the whole normalized source, so a bounded source
+diff --git a/tests/test_agents_selection.py b/tests/test_agents_selection.py
+index 8b592ef..47a03f3 100644
+--- a/tests/test_agents_selection.py
++++ b/tests/test_agents_selection.py
+@@ -224,6 +224,20 @@ def test_short_path_component_selects_a_late_heading(
+     assert "path_match" in _entry(source, heading).reasons
+ 
+ 
++def test_section_naming_the_exact_path_is_selected(tmp_path: Path) -> None:
++    content = (
++        "# Demo\n\n## Large Unrelated\n"
++        + "unrelated filler line\n" * 1000
++        + "\n## Handler Notes\nChange src/payments/handler.py only with a migration.\n"
++        + "EXACT_PATH_TARGET\n"
++    )
++
++    source = _collect(tmp_path, content, path="src/payments/handler.py")
++
++    assert "EXACT_PATH_TARGET" in source.content
++    assert "path_match" in _entry(source, "Handler Notes").reasons
++
++
+ def test_short_focus_also_matches_section_bodies(tmp_path: Path) -> None:
+     content = (
+         "# Demo\n\n## Large Unrelated\n"

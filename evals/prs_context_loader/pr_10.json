@@ -1,0 +1,20 @@
+{
+  "id": "pr_10",
+  "branch": "pr-10-package-manager",
+  "title": "Declared commands: use the package manager named in package.json",
+  "description": "Corepack projects declare their runner in `packageManager` (e.g. \"pnpm@9.1.0\"). Show `pnpm run build` instead of `npm run build` for them.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/collect.py",
+      "line": 184,
+      "category": "error-handling",
+      "description": "document.get(\"packageManager\", \"npm\").split(...) assumes the field is a string. package.json is untrusted repository content: \"packageManager\": null, a number or a list raises AttributeError, which escapes _package_commands and collect_project_context, so the whole run fails (CLI: \"error: context collection failed\", exit 1). Every other extractor treats malformed input as a local problem (isinstance checks; a parse_error DeclaredCommand), as the suite's \"parse failures are local\" test expects. Fix: use the field only when it is a non-empty string, else fall back to npm.",
+      "needs_other_files": false,
+      "needed_chunks": []
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_10.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_10_fix.diff"
+}

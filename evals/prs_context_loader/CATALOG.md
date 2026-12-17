@@ -25,3 +25,19 @@ Candidates dropped because the upstream suite caught them: ASCII-only JSON, boun
 incomplete-directory list, reading entry files once, an un-escaped new `Availability` reason.
 A 32 KiB README limit passed the suite but was dropped as weak (omission under the global limit is
 designed behaviour).
+
+## Batch 2
+
+| PR | Change (what the author meant) | Bug (what it breaks) | Code needed to see it |
+|---|---|---|---|
+| pr_06 | Accept a lowercase `makefile` (GNU make's precedence), like `justfile` | `_collect_commands` still parses targets only for the name `Makefile`: the file is shown but its commands vanish (also for `Makefile` on case-insensitive filesystems) | `collect._collect_commands` (same file, outside the hunk) |
+| pr_07 | Accept an absolute `--path` by making it relative to `--repo` | JSON formats accept a subdirectory (or symlink) as `--repo`; the path must be relative to the repository root, so it becomes `../…` (exit 2) or loses its leading directories | `git._discover_repository` |
+| pr_08 | New `exact_path` selection reason | `_ordered_reasons` keeps only names in `_SELECTION_REASON_ORDER`, so the reason is silently dropped from Markdown and JSON | `agents._ordered_reasons` (same file) |
+| pr_09 | New `Total source characters` audit line | The section-admission estimate (`minimum_cost`) assumes the audit holds exactly two numbers; the third makes it short by a few bytes, an over-budget selection is admitted, and the whole selection collapses to the 4 KiB head | `agents._select_agents_content` (same file) |
+| pr_10 | Use package.json's `packageManager` as the script runner | A non-string value (null, number, list) raises `AttributeError` and fails the whole run, where every other extractor keeps parse problems local | none (visible in the hunk) |
+
+Candidate dropped because the upstream suite caught it: relative commit dates (`%ar`), which break
+byte-identical output across runs (five determinism tests failed). Ideas rejected before building,
+because existing tests already pin them: a new `Availability` reason without a display sentence,
+nested-scan symlink following, compact JSON skipping the nested scan, a bigger change-list limit,
+parsing commands from the displayed (8 KiB) entry files.

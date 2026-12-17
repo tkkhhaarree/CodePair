@@ -1,0 +1,22 @@
+{
+  "id": "pr_08",
+  "branch": "pr-08-exact-path-reason",
+  "title": "AGENTS audit: mark sections that name the exact --path",
+  "description": "Readers of the selection audit can't tell a section that names the target file from one that only shares a word with it. Add an `exact_path` reason for the first case.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/agents.py",
+      "line": 349,
+      "category": "logic-bug",
+      "description": "The new reason never reaches any output. Every audit entry's reasons go through _ordered_reasons (same file), which keeps only names listed in _SELECTION_REASON_ORDER (head, focus_match, path_match, parent_context, budget_fallback) and silently drops anything else. \"exact_path\" is not in that tuple, so the Markdown audit and the JSON selection never show it, although the docs now promise it. The PR's test only checks path_match, so it passes. Fix: add \"exact_path\" to _SELECTION_REASON_ORDER.",
+      "needs_other_files": false,
+      "needed_chunks": [
+        "context_loader/agents.py::_ordered_reasons"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_08.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_08_fix.diff"
+}

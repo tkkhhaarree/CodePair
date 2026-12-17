@@ -1,0 +1,13 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index 4a6f4a1..24c3f41 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -254,7 +254,7 @@ def _collect_commands(entry_files: tuple[CollectedFile, ...]) -> tuple[DeclaredC
+             commands.extend(_package_commands(source))
+         elif source.name in {"justfile", "Justfile"}:
+             commands.extend(_just_commands(source))
+-        elif source.name == "Makefile":
++        elif source.name in {"makefile", "Makefile"}:
+             commands.extend(_make_commands(source))
+     return tuple(commands)
+ 

@@ -1,0 +1,73 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..4a6f4a1 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -65,7 +65,7 @@ from .model import (
+ )
+ 
+ _COMMAND_ENTRY_NAMES = frozenset(
+-    {"pyproject.toml", "package.json", "justfile", "Justfile", "Makefile"}
++    {"pyproject.toml", "package.json", "justfile", "Justfile", "makefile", "Makefile"}
+ )
+ _JUST_RECIPE_RE = re.compile(
+     r"^@?([A-Za-z][A-Za-z0-9_-]*)"
+@@ -145,7 +145,17 @@ def _selected_entry_specs(root: Path) -> tuple[tuple[str, str], ...]:
+     just_spec = (
+         ("justfile", "make") if _root_name_exists(root, "justfile") else ("Justfile", "make")
+     )
+-    return (ENTRY_FILE_SPECS[0], just_spec, *ENTRY_FILE_SPECS[1:])
++    # GNU make reads `makefile` before `Makefile`; mirror that precedence like the justfile.
++    make_spec = (
++        ("makefile", "make") if _root_name_exists(root, "makefile") else ("Makefile", "make")
++    )
++    return (
++        ENTRY_FILE_SPECS[0],
++        just_spec,
++        ENTRY_FILE_SPECS[1],
++        make_spec,
++        *ENTRY_FILE_SPECS[3:],
++    )
+ 
+ 
+ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+diff --git a/docs/reference.md b/docs/reference.md
+index 6b8fdf0..c85f2a3 100644
+--- a/docs/reference.md
++++ b/docs/reference.md
+@@ -153,9 +153,10 @@ Only these exact files directly under the Git root are eligible:
+ - Development instructions: `AGENTS.md`
+ - Project overview: `README.md`
+ - Entry files, in fixed order: `pyproject.toml`, `justfile` or `Justfile`, `package.json`,
+-  `Makefile`, `Cargo.toml`, and `go.mod`
++  `makefile` or `Makefile`, `Cargo.toml`, and `go.mod`
+ 
+-Lowercase `justfile` takes precedence over `Justfile`. Nested files, lockfiles, CI configuration,
++Lowercase `justfile` takes precedence over `Justfile`, and lowercase `makefile` over `Makefile`
++(the order GNU make itself uses). Nested files, lockfiles, CI configuration,
+ `.env`, and glob-discovered files are not read.
+ 
+ A leading UTF-8 byte order mark is removed from the root `AGENTS.md` before parsing, so a
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..4075c2f 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -695,6 +695,19 @@ def test_lowercase_justfile_takes_precedence_over_Justfile(tmp_path: Path) -> No
+     assert commands == "- `just lower`"
+ 
+ 
++def test_lowercase_makefile_takes_precedence_over_Makefile(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    (repo / "makefile").write_text("lower:\n\techo lower\n", encoding="utf-8")
++    (repo / "Makefile").write_text("upper:\n\techo upper\n", encoding="utf-8")
++
++    output = _run(repo).stdout.decode("utf-8")
++
++    entries = _section(output, "Project Entry Files", "Recent Commits")
++    assert "### `makefile`" in entries
++    assert "### `Makefile`" not in entries
++    assert "echo lower" in entries
++
++
+ def test_symlink_candidates_are_skipped_without_following_outside_target(tmp_path: Path) -> None:
+     repo = _repository(tmp_path)
+     outside = tmp_path / "outside-secret.txt"

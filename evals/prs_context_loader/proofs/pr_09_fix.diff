@@ -1,0 +1,14 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index 034254e..5a9fa2d 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -628,7 +628,8 @@ def _select_agents_content(source: CollectedFile, signals: _SelectionSignals) ->
+     ) -> int:
+         omitted = max(0, source.source_characters - chars)
+         truncated = omitted > 0 or source.truncated
+-        common = body_bytes + len(str(chars)) + len(str(omitted)) - 2
++        # The audit prints chars, omitted and their total; the empty render used "0" for each.
++        common = body_bytes + len(str(chars)) + len(str(omitted)) + len(str(chars + omitted)) - 3
+         if selected_line_bytes:
+             common += selected_line_bytes - placeholder_bytes
+         full = common + empty_sizes[truncated, False]

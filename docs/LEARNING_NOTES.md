@@ -916,6 +916,24 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   LangGraph carries the state between nodes and follows the edges (our rule: tools requested ->
   `tools`, `submit_review` or a limit -> END). No real "waiting": each node is a normal call.
 
+## Sandbox (`app/sandbox/`, started before the context-loader review set)
+
+- **Why:** untrusted code (a little-known repo, PR branches, later the developer agent's patches)
+  runs only in a throwaway container. context-loader is also Linux-only, so it can't run on Windows
+  at all. Marshmallow's tests ran locally: famous, trusted, cross-platform; a shortcut, not the rule.
+- **Image vs container:** the image (`app/sandbox/Dockerfile`: Python 3.12 + git + pytest, normal
+  user) is built once, with network. Each run starts a fresh container from it and deletes it after.
+- **Limits per run:** `--network none`, `--memory` (+ same `--memory-swap`, so swap can't add RAM),
+  `--cpus`, `--pids-limit` (stops fork bombs), and a time limit enforced by us.
+- **Mount a temp copy (option A):** `workspace()` exports a branch with `git archive` into a temp
+  folder, applies patches, and deletes it afterwards. The container sees only that copy at /work.
+- **Windows line endings:** with `core.autocrlf=true`, git hands out CRLF files, even via
+  `git archive`. `git -c core.autocrlf=false ...` keeps LF, which Linux tools and patches expect.
+- **`tarfile.extractall(filter="data")`:** refuses absolute paths and `../` in archive entries, so
+  an archive can't write outside the target folder.
+- **`check=False`:** `subprocess.run` doesn't raise on a non-zero exit by default; saying it
+  explicitly shows we read `returncode` ourselves.
+
 ## Where the ground truth lives (eval data)
 
 - **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,

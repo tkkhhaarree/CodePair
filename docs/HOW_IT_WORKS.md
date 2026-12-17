@@ -411,6 +411,26 @@ catches), so no eval on it can show what RAG or tools add.
   only in another file (not guessable from the diff), a few clean PRs, proof tests run in the
   sandbox. marshmallow results stay as the "contaminated" comparison.
 
+### Sandbox, first version (`app/sandbox/`, built for the context-loader proof tests)
+
+```
+workspace(repo, branch, patches)          ->  temp folder: git archive of the branch (LF endings)
+                                               + patches applied; deleted afterwards
+run_in_container(folder, command, timeout) ->  docker run --rm --network none --memory 1g
+                                               --memory-swap 1g --cpus 1 --pids-limit 256
+                                               -v folder:/work  codepair-sandbox  command
+                                           ->  RunResult(exit_code, stdout, stderr, timed_out, seconds)
+```
+
+| Module | Job (input -> output) |
+|---|---|
+| `app/sandbox/Dockerfile` | Image `codepair-sandbox`: Python 3.12, git (`/usr/bin/git`, context-loader needs it), pytest 9.1.1, non-root user. Built once with network; runs have none |
+| `app/sandbox/workspace.py` | `workspace(repo, ref, patches)` (context manager) -> temp folder with `ref`'s files and the patches applied, deleted on exit. Forces `core.autocrlf=false` (Windows git would hand out CRLF) and extracts with `filter="data"` (no `../` escapes). `WorkspaceError` on a bad ref or patch |
+| `app/sandbox/container.py` | `docker_command(workdir, command, name)` -> the `docker run` list; `run_in_container(workdir, command, timeout)` -> `RunResult`. Unique container name per run; on timeout the container is killed by name (killing the local docker client leaves it running); output keeps the last 20k chars per stream |
+
+A fresh copy per run, deleted afterwards: every run starts from a known state (proof test on the
+PR, then on PR + fix), and nothing an untrusted run writes (e.g. a planted `conftest.py`) survives.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -571,6 +591,11 @@ answer from memory, so recall can't show what retrieval or tools add. Picked by 
 training data; checked with a $0.01 memory probe. Cost: the review set is rebuilt (a few days).
 Option B, renaming marshmallow's identifiers, was cheaper but leaves the structure recognisable,
 with no way to tell how much memory still leaks.
+
+**28. Sandbox code gets in by mounting a temp copy (option A).** (M4/M5) One prebuilt image; each
+run mounts a throwaway copy at /work. Option B, building an image with the code inside per run, is
+fully sealed from the host disk but adds ~5-10 s per run and leftover images. The copy is
+deleted after each run anyway, so A gives nearly the same safety for much less cost.
 
 ## Failure modes and how they are handled
 

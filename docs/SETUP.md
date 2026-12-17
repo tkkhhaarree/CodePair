@@ -57,6 +57,14 @@ docker ps          # both containers should show "healthy"
 The first run downloads the embedding model. It indexes the files git tracks in the demo repo's
 current branch, so make sure `demo-main` is checked out.
 
+## 6b. Build the sandbox image (once per machine, ~1 min)
+
+Untrusted code (context-loader, PR branches, later agent patches) only runs in this image:
+```
+docker build -t codepair-sandbox app/sandbox
+```
+`tests/test_sandbox.py` skips its real-container tests when the image is missing.
+
 ## 7. Check it works
 
 ```

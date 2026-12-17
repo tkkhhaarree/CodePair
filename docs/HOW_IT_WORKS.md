@@ -40,7 +40,7 @@ CodePair (this repo)                       marshmallow demo repo (D:\marshmallow
 ### Key files at a glance
 
 ```
-TEST DATA (evals/prs/)              REVIEWER (app/)                        EVAL (evals/)
+TEST DATA (evals/prs/, evals/prs_context_loader/; pick with --prs-dir)   REVIEWER (app/)                        EVAL (evals/)
 pr_NN.diff ----------------------> reviewer/load.py  (diff+title+desc only)
 pr_NN.json (title, desc,  --+          |
             bugs = answer key)|        v
@@ -72,8 +72,12 @@ tools/repo.py  read_file (PR version, on disk) | find_definition, find_usages, g
                search_code (index = code before the PR, reuses retrieve/)
 ```
 
-- **Target codebase:** marshmallow 4.4.0 (MIT, ~5k lines of source, 1192 tests, no runtime
-  dependencies). Forked to https://github.com/tkkhhaarree/marshmallow, branch `demo-main` from tag 4.4.0.
+- **Target codebase:** now `xuanheng-tech/context-loader` (Apache-2.0, created after the model's
+  training cutoff; clone at `D:\context-loader`, branch `demo-main`; review set in
+  `evals/prs_context_loader/`). Before: marshmallow 4.4.0 (MIT, ~5k lines, fork
+  https://github.com/tkkhhaarree/marshmallow), kept as the "contaminated" comparison in `evals/prs/`.
+- **Proofs:** `python -m evals.check_proofs --dir evals/prs_context_loader --repo-path D:\context-loader`
+  runs every proof test in the sandbox, on the PR branch (must fail) and with the fix (must pass).
 - **Infra:** Docker Compose runs Postgres 16 with pgvector (for M3 search) and Redis (for the M8 queue).
 
 ### M1 reviewer pipeline (single pass)
@@ -313,8 +317,8 @@ The full flow (`review_diff(..., repo=..., agent=True)`, CLI:
       PR; `read_file` reads the temp folder = AFTER the PR) and adds the results -> back to 1;
    3. Claude calls `submit_review` -> Pydantic checks it -> valid: done; invalid: the error goes
       back to Claude to fix;
-   4. no tool calls, or a limit hit -> wrap-up: one last call, "submit now", only `submit_review`
-      offered.
+   4. no tool calls, or a limit hit -> wrap-up: one last call with a "submit now" note and the
+      same tool list (decision #25); any other tool it calls is answered "not run".
 3. **Finish** (plain code): post-filter (drop comments on lines not in the diff, and ruff
    repeats); return the review + steps + total cost. Every call is logged.
 
@@ -346,7 +350,8 @@ START -> agent --should_continue--> tools --after_tools--> agent (loop)
   `submit_review` is a tool whose arguments are a `ReviewResult`, validated with Pydantic (invalid
   -> error result, the model fixes it). Unknown tools and bad arguments -> error results too.
 - **wrap_up** (decision #25): no tool calls left, or a limit reached, without a review -> answer any
-  pending calls with "not run", add a note, and make one last call offering only `submit_review`.
+  pending calls with "not run", add a note, and make one last call with the same tools as every
+  step; `answer_wrap_up` keeps a valid `submit_review` and answers any other call "not run".
 - Limits: 8 steps, 300k tokens (all steps, cached included), 180 s. `submit_review` is always
   allowed through, even at the limit.
 
@@ -430,6 +435,34 @@ run_in_container(folder, command, timeout) ->  docker run --rm --network none --
 
 A fresh copy per run, deleted afterwards: every run starts from a known state (proof test on the
 PR, then on PR + fix), and nothing an untrusted run writes (e.g. a planted `conftest.py`) survives.
+
+### Context-loader review set and first eval (2026-12-17)
+
+**The set** (`evals/prs_context_loader/`, details in `CATALOG.md`): 10 bug PRs + 4 clean PRs, each
+a branch in the local clone. Every bug PR passes the upstream suite (372 tests) and ruff, and has a
+proof test that fails on the branch and passes with the fix, both in the sandbox. Candidates the
+upstream suite already caught were dropped (5 of them); what slips through is mostly *a new feature
+not wired up everywhere* (a new name, kind, reason or option that another function doesn't know).
+5 bugs need code in another file, 4 need code elsewhere in the same file, 1 is visible in the diff.
+
+**First eval** (one run each, Sonnet judge, ~$0.93 total; reports `review_2026-12-17_cl-*`):
+
+| | Diff only | RAG | Agent |
+|---|---|---|---|
+| Bug recall | 3/10 | 7/10 | 7/9 -> 8/10 after the wrap-up fix (pr_08 re-run) |
+| ...needing other files | 1/5 | 3/5 | 4/5 |
+| Precision | 46% | 71% | 91% |
+| False alarms on 4 clean PRs | 2 | 3 | 0 |
+| Reviewer cost per PR | $0.009 | $0.022 | $0.018 |
+| Latency per PR (mean / p95) | 4.7 s / 6.9 s | 7.9 s / 24 s | 10 s / 33 s |
+
+- **On a repo the model has never seen, context roughly doubles recall** (3 -> 7-8 of 10). On
+  marshmallow diff only had looked as good as RAG: memory was filling the gaps.
+- **The agent is the cleanest reviewer:** best precision, no false alarms, cost below RAG. It
+  fetched the needed code before catching the bug in 6 PRs (mostly at step 2).
+- **Retrieval leaves gaps:** RAG's prompt contained the needed chunk in only 3 of 9 labelled PRs.
+- **Every mode missed pr_07** (absolute `--path` made relative to `--repo` instead of the repo root).
+- One run, 14 PRs: 1-2 PR differences are noise; the diff-only vs context gap is the signal.
 
 ## Key design decisions and trade-offs
 
@@ -573,9 +606,12 @@ system, identical every step) plus automatic caching of the growing conversation
 **25. When a limit is hit before the review: one wrap-up call (option A).** (M4) The agent may stop
 calling tools without submitting, or run out of steps/tokens/time. Instead of returning nothing
 (option B: free, but the reading is wasted and an eval counts every bug as missed), we answer any
-pending calls with "not run", add a note, and make one last call offering only `submit_review`.
-Forcing a tool call isn't possible (Sonnet 5.5 rejects forced `tool_choice`), so the note and the
-single offered tool steer it. Cost: one extra call when it happens. If even that fails, the result
+pending calls with "not run", add a note, and make one last call. Forcing a tool call isn't possible (Sonnet 5.5 rejects forced
+`tool_choice`). The first version offered only `submit_review` in that call, but the model's
+thinking blocks are bound to the conversation *and its tool list*: a changed list made the API
+reject the call (400), so every review that reached wrap-up failed (found on context-loader
+pr_08). Now the call offers the same tools as every step and the note steers it; another tool call
+is answered "not run" and not executed. Cost: one extra call when it happens. If even that fails, the result
 has no review and says so (`wrapped_up`, `review=None`).
 
 **26. The agent starts with the PR only, no related code (option A).** (M4) Its first message is
@@ -620,6 +656,8 @@ deleted after each run anyway, so A gives nearly the same safety for much less c
 | PR text talks the agent into reading secrets (`../../.env`) | `read_file` refuses paths outside the repo; names must be identifiers (M4) |
 | One tool result floods the prompt | Results capped at 6 chunks / 200 lines, with a note to narrow the query (M4) |
 | Agent step cut off or refused | `call_with_tools` raises `LLMError`, still logged with its cost; the graph decides what to do (M4) |
+| Planted bug is already caught by the repo's own tests | Every bug PR must pass the upstream suite in the sandbox; 5 candidates were dropped for this (real review only sees code that passed CI) |
+| Agent changes the tool list mid-run, API rejects old thinking blocks (400) | Same tool list on every step, wrap-up included; history and tools treated as append-only (decision #25) |
 
 ## Likely interview questions
 
@@ -634,9 +672,11 @@ A: Proof rule - a test that fails on the PR branch and passes with the fix patch
 A: The reviewer only receives the diff, title and description; the loader never returns the bug
 labels, and proof/hidden tests are never readable by agents.
 
-**Q: Why marshmallow?**
-A: MIT-licensed, medium-sized (~5k lines), several interacting modules (fields, schema, utils), a
-large existing test suite, and no runtime dependencies - easy to run in a sandbox.
+**Q: Which codebase do you review, and why?**
+A: context-loader, an Apache-licensed Python tool created after the model's training cutoff (~3.4k
+lines, 8 modules, 372 tests). I started on marshmallow, but the model knew it from training, so the
+eval couldn't show what retrieval adds. The new repo was chosen by an objective rule, not by asking
+the model.
 
 **Q: Could the model just remember the codebase?**
 A: Partly, and I measured it. marshmallow is public, so it is in the training data (data
@@ -685,3 +725,16 @@ A: The agent caught bugs whose needed code it never fetched (`needed_seen` showe
 one comment named functions it hadn't looked up. A memory probe confirmed it: the model wrote a
 marshmallow function from memory. I moved to a repo created after the model's training cutoff,
 chosen by that rule rather than by asking the model, and re-checked with the same probe.
+
+**Q: What did adding context do to the reviewer's results?**
+A: On a repo the model had never seen, diff only caught 3 of 10 planted bugs; with retrieved code
+7, and the tool-using agent 8, with 91% precision and no false alarms on clean PRs. Half the bugs
+need code from another file, and only RAG or the agent can see it. On a famous repo the gap was
+hidden, because the model filled it from memory.
+
+**Q: What broke when you moved to a newer model, and how did you find it?**
+A: The agent's last "wrap-up" step offered a smaller tool list to force a final answer. Newer
+Claude models bind their thinking blocks to the conversation, tool list included, so the API
+rejected that call. One PR in the eval failed with that error; the fix was to keep the tool list
+identical on every step and steer with an instruction instead. Rule: treat an agent's history and
+tools as append-only.

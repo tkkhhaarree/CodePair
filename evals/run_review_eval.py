@@ -1,9 +1,10 @@
-"""Review eval: run the reviewer on every PR in evals/prs/ and score it.
+"""Review eval: run the reviewer on every PR in a PR folder (default evals/prs/) and score it.
 
     python -m evals.run_review_eval --label m1-baseline
     python -m evals.run_review_eval --label try --prs pr_01 pr_04     (only some PRs)
     python -m evals.run_review_eval --label m3-rag --repo marshmallow  (+ related code, M3)
     python -m evals.run_review_eval --label m4-agent --repo marshmallow --agent  (agent, M4)
+    python -m evals.run_review_eval --label cl-diff --prs-dir evals/prs_context_loader  (another set)
 
 Per PR:
   1. review_diff() -> comments (the reviewer sees only diff + title + description)
@@ -227,7 +228,12 @@ def _needed(x: bool | None) -> str:
 
 
 def render_markdown(
-    label: str, results: list[PRResult], s: dict, repo: str | None, agent: bool = False
+    label: str,
+    results: list[PRResult],
+    s: dict,
+    repo: str | None,
+    agent: bool = False,
+    prs_dir: Path = PRS_DIR,
 ) -> str:
     first_ok = next((r for r in results if r.error is None), None)  # first match, or None
     judge_model, judge_effort = judge_settings()
@@ -245,6 +251,8 @@ def render_markdown(
                 else (f"from index {repo!r}" if repo else "none (diff only)")
             )
         ),
+        "",
+        f"PR set: `{prs_dir.as_posix()}`",
         "",
         "## Summary",
         "",
@@ -296,16 +304,21 @@ def render_markdown(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Score the reviewer on evals/prs/.")
+    parser = argparse.ArgumentParser(description="Score the reviewer on a folder of labelled PRs.")
     parser.add_argument("--label", required=True, help="name of this run, e.g. m1-baseline")
     parser.add_argument("--prs", nargs="*", help="only these PR ids, e.g. pr_01 pr_04")
     parser.add_argument("--repo", help="indexed repo to add related code from, e.g. marshmallow")
     parser.add_argument("--agent", action="store_true", help="reviewer agent with tools (needs --repo)")
+    parser.add_argument(
+        "--prs-dir", type=Path, default=PRS_DIR, help=f"folder of pr_*.json/.diff (default {PRS_DIR})"
+    )
     args = parser.parse_args()
     if args.agent and not args.repo:
         parser.error("--agent needs --repo")
 
-    meta_paths = sorted(PRS_DIR.glob("pr_*.json"))
+    meta_paths = sorted(args.prs_dir.glob("pr_*.json"))
+    if not meta_paths:
+        parser.error(f"no pr_*.json in {args.prs_dir}")
     if args.prs:
         meta_paths = [p for p in meta_paths if p.stem in args.prs]  # .stem = name without .json
 
@@ -318,7 +331,7 @@ def main() -> None:
         results.append(r)
 
     s = summarise(results)
-    report = render_markdown(args.label, results, s, args.repo, args.agent)
+    report = render_markdown(args.label, results, s, args.repo, args.agent, args.prs_dir)
     print("\n" + report)
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -328,6 +341,7 @@ def main() -> None:
         "label": args.label,
         "repo": args.repo,
         "agent": args.agent,
+        "prs_dir": args.prs_dir.as_posix(),
         "summary": s,
         "prs": [asdict(r) for r in results],
     }

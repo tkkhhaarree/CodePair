@@ -1,0 +1,24 @@
+{
+  "id": "pr_02",
+  "branch": "pr-02-empty-dirs",
+  "title": "Directory tree: mark empty directories",
+  "description": "An empty directory (e.g. an output folder that was never populated) is useful to know about, so give it its own entry kind.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/collect.py",
+      "line": 364,
+      "category": "logic-bug",
+      "description": "collect now emits TreeEntry kind \"empty_directory\", but render._tree_line only knows the existing kinds and falls through to `return path` for anything else, so an empty directory is rendered as a bare name with no trailing \"/\" - in the tree that means \"file\". The new kind makes the output wrong instead of more informative (the test change that adds a file to bdir hides exactly this). Fix: render the new kind as a directory, e.g. \"logs/ [empty]\".",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/render.py::_tree_line"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/render.py"
+  ],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_02.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_02_fix.diff"
+}

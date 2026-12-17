@@ -1,0 +1,26 @@
+diff --git a/context_loader/application.py b/context_loader/application.py
+index 3e586c5..02ead51 100644
+--- a/context_loader/application.py
++++ b/context_loader/application.py
+@@ -100,7 +100,7 @@ def source_scope_for_path(path: Path, canonical_root: Path) -> str:
+ 
+ 
+ def _source_kind(name: str) -> str:
+-    if name == "AGENTS.md":
++    if name in ("AGENTS.md", "CLAUDE.md"):
+         return "agents"
+     if name == "README.md":
+         return "readme"
+diff --git a/context_loader/render.py b/context_loader/render.py
+index 5ee7673..5a4fbbb 100644
+--- a/context_loader/render.py
++++ b/context_loader/render.py
+@@ -493,7 +493,7 @@ def _included_source_bodies(
+         for body in bodies
+         if (
+             "Development Instructions"
+-            if body.source.name == "AGENTS.md"
++            if body.source.name in ("AGENTS.md", "CLAUDE.md")
+             else "Project Overview"
+             if body.source.name == "README.md"
+             else "Project Entry Files"

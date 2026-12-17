@@ -1,0 +1,16 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..7fd63a8 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -506,6 +506,11 @@ def collect_project_context(
+         "markdown",
+         AGENTS_SCAN_LIMIT_BYTES,
+     )
++    if raw_instructions.reason is Availability.NOT_PRESENT:
++        # Many repositories keep their agent instructions in CLAUDE.md instead.
++        fallback = _collect_root_file(repository, "CLAUDE.md", "markdown", AGENTS_SCAN_LIMIT_BYTES)
++        if fallback.reason is not Availability.NOT_PRESENT:
++            raw_instructions = fallback
+     instructions = _select_agents_content(raw_instructions, signals)
+     overview = _collect_root_file(repository, "README.md", "markdown", README_LIMIT_BYTES)
+     scanned_entries: list[CollectedFile] = []

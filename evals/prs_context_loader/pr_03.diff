@@ -1,0 +1,107 @@
+diff --git a/context_loader/render.py b/context_loader/render.py
+index 5ee7673..1ee348c 100644
+--- a/context_loader/render.py
++++ b/context_loader/render.py
+@@ -33,7 +33,39 @@ SCHEMA = "context-loader/v0.1"
+ GLOBAL_OUTPUT_LIMIT_BYTES = 98_304
+ MAX_CHANGE_MARKDOWN_BYTES = 4 * 1024
+ GLOBAL_OMISSION = "Omitted: global output limit reached."
+-VALID_LAYOUTS = frozenset({"default", "cache-friendly"})
++VALID_LAYOUTS = frozenset({"default", "cache-friendly", "instructions-first"})
++_LAYOUT_ORDERS = {
++    "default": (
++        "Git State",
++        "Development Instructions",
++        "Project Overview",
++        "Declared Commands",
++        "Project Entry Files",
++        "Recent Commits",
++        "Directory Tree",
++    ),
++    # Stable static sections first, so a prompt prefix cache survives edits.
++    "cache-friendly": (
++        "Development Instructions",
++        "Project Overview",
++        "Declared Commands",
++        "Project Entry Files",
++        "Directory Tree",
++        "Git State",
++        "Recent Commits",
++    ),
++    # The repository's own instructions first: under the global limit they are the last
++    # section to be omitted.
++    "instructions-first": (
++        "Development Instructions",
++        "Git State",
++        "Project Overview",
++        "Declared Commands",
++        "Project Entry Files",
++        "Recent Commits",
++        "Directory Tree",
++    ),
++}
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -408,27 +440,7 @@ def render_markdown_with_details(
+         "Recent Commits": _render_recent_commits(state.commits),
+         "Directory Tree": tree_section,
+     }
+-    order = (
+-        (
+-            "Development Instructions",
+-            "Project Overview",
+-            "Declared Commands",
+-            "Project Entry Files",
+-            "Directory Tree",
+-            "Git State",
+-            "Recent Commits",
+-        )
+-        if layout == "cache-friendly"
+-        else (
+-            "Git State",
+-            "Development Instructions",
+-            "Project Overview",
+-            "Declared Commands",
+-            "Project Entry Files",
+-            "Recent Commits",
+-            "Directory Tree",
+-        )
+-    )
++    order = _LAYOUT_ORDERS[layout]
+     sections: list[tuple[str, str | None]] = [(title, named_sections[title]) for title in order]
+ 
+     rendered_parts = [header.encode()]
+diff --git a/tests/test_render.py b/tests/test_render.py
+index 37ec272..1d4b8b8 100644
+--- a/tests/test_render.py
++++ b/tests/test_render.py
+@@ -46,3 +46,28 @@ def test_markdown_renderer_matches_1_0_0_golden() -> None:
+     fixture = Path(__file__).with_name("fixtures") / "markdown_1_0_0.md"
+ 
+     assert render_markdown(state, project) == fixture.read_bytes()
++
++
++def test_instructions_first_layout_puts_instructions_before_git_state() -> None:
++    state = RepositoryState(
++        repository=Path("/workspace/demo"),
++        branch="main",
++        head="a" * 40,
++        upstream="not configured",
++        ahead_behind="not available",
++        changes=(),
++        commits=(),
++    )
++    project = ProjectContext(
++        instructions=CollectedFile("AGENTS.md", "markdown", Availability.PRESENT, "Use care.\n"),
++        overview=CollectedFile("README.md", "markdown", Availability.NOT_PRESENT),
++        entry_files=(),
++        commands=(),
++        directory_tree=DirectoryTree(()),
++        nested_context=NestedContextPresence((), False, True),
++    )
++
++    output = render_markdown(state, project, layout="instructions-first").decode()
++
++    assert output.index("## Development Instructions") < output.index("## Git State")
++    assert output.index("## Git State") < output.index("## Project Overview")

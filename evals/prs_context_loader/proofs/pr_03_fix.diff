@@ -1,0 +1,13 @@
+diff --git a/context_loader/cli.py b/context_loader/cli.py
+index c50191a..13c603d 100644
+--- a/context_loader/cli.py
++++ b/context_loader/cli.py
+@@ -78,7 +78,7 @@ def _parser() -> argparse.ArgumentParser:
+     )
+     parser.add_argument(
+         "--layout",
+-        choices=("default", "cache-friendly"),
++        choices=("default", "cache-friendly", "instructions-first"),
+         default="default",
+         action=_OnceAction,
+         help=(

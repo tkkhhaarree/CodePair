@@ -1,0 +1,22 @@
+{
+  "id": "pr_04",
+  "branch": "pr-04-renames",
+  "title": "Working tree changes: report renames instead of delete + add",
+  "description": "Drop --no-renames so a moved file shows up as one rename instead of a deletion plus an untracked file.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/git.py",
+      "line": 513,
+      "category": "logic-bug",
+      "description": "Without --no-renames, `git status --porcelain=v1 -z` reports a staged rename or copy as two NUL-separated records: \"R  new\\0old\\0\". The parser in the same function (consume) treats every record as \"XY path\" and raises ContextLoaderError(\"unable to parse repository Git state\") when the bare source path doesn't match that shape. So any repository with a staged rename (e.g. after `git mv`) now fails completely instead of showing the rename. Fix: after an R/C record, skip the following source-path record (or keep --no-renames).",
+      "needs_other_files": false,
+      "needed_chunks": [
+        "context_loader/git.py::_working_tree_changes"
+      ]
+    }
+  ],
+  "related_files": [],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_04.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_04_fix.diff"
+}

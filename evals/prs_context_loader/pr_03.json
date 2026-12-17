@@ -1,0 +1,24 @@
+{
+  "id": "pr_03",
+  "branch": "pr-03-instructions-first",
+  "title": "Add an instructions-first layout",
+  "description": "New layout that puts the repository's instructions first, so they are the last section to be dropped under the global limit. Also moves the layout orders into one table.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/render.py",
+      "line": 36,
+      "category": "logic-bug",
+      "description": "The new layout is added to render.VALID_LAYOUTS and the order table, but the CLI restricts --layout with argparse choices=(\"default\", \"cache-friendly\") in cli._parser, so `project-context --layout instructions-first` is rejected as an invalid option value (exit 2). The feature is unreachable for every CLI user; only the direct render call in the new test works. Fix: add \"instructions-first\" to the CLI choices (or derive them from VALID_LAYOUTS).",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/cli.py::_parser"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/cli.py"
+  ],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_03.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_03_fix.diff"
+}

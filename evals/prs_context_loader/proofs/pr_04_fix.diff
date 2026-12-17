@@ -1,0 +1,33 @@
+diff --git a/context_loader/git.py b/context_loader/git.py
+index 71da40c..1a840d1 100644
+--- a/context_loader/git.py
++++ b/context_loader/git.py
+@@ -477,14 +477,19 @@ def _working_tree_changes(
+     sort_keys: list[bytes] = []
+     pending = bytearray()
+     count = 0
++    rename_source_next = False
+ 
+     def consume(chunk: bytes) -> None:
+-        nonlocal count
++        nonlocal count, rename_source_next
+         pending.extend(chunk)
+         start = 0
+         while (end := pending.find(b"\0", start)) >= 0:
+             record = bytes(pending[start:end])
+             start = end + 1
++            if rename_source_next:
++                # With -z, a rename or copy is followed by one bare record: its source path.
++                rename_source_next = False
++                continue
+             if len(record) < 4 or record[2:3] != b" ":
+                 raise ContextLoaderError("unable to parse repository Git state")
+             try:
+@@ -494,6 +499,7 @@ def _working_tree_changes(
+             path = record[3:]
+             if not path:
+                 raise ContextLoaderError("unable to parse repository Git state")
++            rename_source_next = status[0] in "RC" or status[1] in "RC"
+             count += 1
+             position = bisect_right(sort_keys, path)
+             if position < MAX_CHANGE_ENTRIES:

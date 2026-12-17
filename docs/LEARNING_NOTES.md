@@ -934,6 +934,20 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **`check=False`:** `subprocess.run` doesn't raise on a non-zero exit by default; saying it
   explicitly shows we read `returncode` ourselves.
 
+### Building the context-loader review set (batch 1)
+
+- **A planted bug must get past the project's own tests.** A real PR only reaches review after CI
+  passes, and later the agents may run the tests. context-loader's suite is strict (372 tests): of
+  9 candidate bugs, 4 were caught by it and dropped. Each candidate costs ~85 s to check in the sandbox.
+- **What slips past a strict suite:** new features whose new path isn't wired up everywhere it
+  should be (a new layout the CLI can't select, a new tree kind render doesn't know, a new
+  instructions file other modules don't recognise). Tests cover the old paths, not the new
+  combination: exactly the cross-file gap a reviewer is for.
+- **A realistic bad test edit:** pr_02 adds a file to a test folder so an old assertion passes,
+  which hides the bug. Real PRs do this.
+- **Proof check in the sandbox** (`evals/check_proofs.py`): every proof fails on the branch and
+  passes with the fix, both runs in a fresh container.
+
 ## Where the ground truth lives (eval data)
 
 - **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,

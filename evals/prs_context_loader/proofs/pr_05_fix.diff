@@ -1,0 +1,15 @@
+diff --git a/context_loader/filesystem.py b/context_loader/filesystem.py
+index 2fe02db..22a6020 100644
+--- a/context_loader/filesystem.py
++++ b/context_loader/filesystem.py
+@@ -261,10 +261,6 @@ def read_validated_text(file_descriptor: int, limit: int) -> tuple[str, bool, Av
+             if b"\0" in raw:
+                 return "", False, Availability.ENCODING, 0
+             consume(decoder.decode(raw, final=False))
+-            if overflow:
+-                # The capture is full: nothing after this point can be kept, so there is
+-                # no reason to read the rest of a large file.
+-                break
+         consume(decoder.decode(b"", final=True))
+         if pending_carriage_return:
+             source_characters += 1

@@ -1,0 +1,24 @@
+{
+  "id": "pr_05",
+  "branch": "pr-05-stop-reading-early",
+  "title": "read_validated_text: stop reading once the capture is full",
+  "description": "Performance: once the captured prefix is full there is nothing more to keep, so don't read the rest of a large file.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/filesystem.py",
+      "line": 267,
+      "category": "logic-bug",
+      "description": "read_validated_text promises source_characters = the character count of the WHOLE normalized source (docstring, and docs/reference.md: \"Omitted source characters is measured against the whole normalized source\"). Breaking out of the read loop stops counting, so for a large AGENTS.md (scanned with a 256 KiB limit) source_characters covers only what was read; agents._selection_state computes chars_omitted = source_characters - chars_selected, so the audit under-reports omitted characters (e.g. ~300k instead of ~1.1M). It also stops validating the rest of the file (a NUL or invalid UTF-8 later on is no longer reported). Fix: keep reading (and counting/validating) after the capture is full; only stop appending.",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/agents.py::_selection_state"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/agents.py"
+  ],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_05.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_05_fix.diff"
+}

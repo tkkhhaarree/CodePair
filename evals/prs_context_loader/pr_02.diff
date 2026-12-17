@@ -1,0 +1,68 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..324d8e5 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -306,7 +306,8 @@ def _collect_directory_tree(root: Path) -> DirectoryTree:
+     def mark_unreadable(index: int, entry_path: str) -> None:
+         collected[index] = TreeEntry(entry_path, "unreadable_directory")
+ 
+-    def walk(file_descriptor: int, prefix: str, depth: int) -> None:
++    def walk(file_descriptor: int, prefix: str, depth: int) -> int:
++        """List one directory (and descend); return how many entries it holds."""
+         nonlocal truncated
+         listing = enumerate_directory(file_descriptor, DIRECTORY_TREE_MAX_ENTRIES_PER_DIRECTORY)
+         if listing.capped:
+@@ -357,7 +358,10 @@ def _collect_directory_tree(root: Path) -> DirectoryTree:
+                 mark_unreadable(index, entry_path)
+                 continue
+             try:
+-                walk(child_descriptor, entry_path, depth + 1)
++                if walk(child_descriptor, entry_path, depth + 1) == 0:
++                    # An empty directory is worth knowing about (e.g. an output folder that
++                    # was never populated), so give it its own kind.
++                    collected[index] = TreeEntry(entry_path, "empty_directory")
+             except DirectoryScanLimitError:
+                 collected[index] = TreeEntry(entry_path, "scan_limit_directory")
+                 truncated = True
+@@ -365,6 +369,7 @@ def _collect_directory_tree(root: Path) -> DirectoryTree:
+                 mark_unreadable(index, entry_path)
+             finally:
+                 os.close(child_descriptor)
++        return len(listing.entries)
+ 
+     try:
+         root_descriptor = open_directory(root)
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..88ab3be 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -931,6 +931,7 @@ def test_directory_tree_depth_sorting_symlink_and_unreadable_directory(
+     adir.mkdir()
+     bdir.mkdir()
+     locked.mkdir()
++    (bdir / "b-child.txt").write_text("child\n", encoding="utf-8")
+     subdir = adir / "subdir"
+     subdir.mkdir()
+     (subdir / "too-deep.txt").write_text("hidden from tree\n", encoding="utf-8")
+diff --git a/tests/test_directory_tree.py b/tests/test_directory_tree.py
+index 6196485..1974be5 100644
+--- a/tests/test_directory_tree.py
++++ b/tests/test_directory_tree.py
+@@ -814,3 +814,17 @@ def test_many_capped_directories_cannot_inflate_the_tree_section(
+         int(aggregate[0]["subject"].split(";")[1].split(" ")[1]) if aggregate else 0
+     )
+     assert (reported > len(per_directory)) == bool(aggregate)
++
++
++def test_empty_directories_get_their_own_kind(tmp_path: Path) -> None:
++    from context_loader.collect import _collect_directory_tree
++
++    (tmp_path / "empty").mkdir()
++    (tmp_path / "full").mkdir()
++    (tmp_path / "full" / "a.txt").write_text("a\n", encoding="utf-8")
++
++    tree = _collect_directory_tree(tmp_path)
++
++    kinds = {entry.path: entry.kind for entry in tree.entries}
++    assert kinds["empty"] == "empty_directory"
++    assert kinds["full"] == "directory"

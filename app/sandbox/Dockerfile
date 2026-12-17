@@ -8,6 +8,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
+# Some tests run child processes with a minimal PATH (/usr/bin:/bin); the official image keeps
+# Python in /usr/local/bin, so link it where they look.
+RUN ln -s /usr/local/bin/python3 /usr/bin/python3
+
 # Test runner, pinned to the version the demo repo uses.
 RUN pip install --no-cache-dir pytest==9.1.1
 

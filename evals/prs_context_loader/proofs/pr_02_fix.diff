@@ -1,0 +1,13 @@
+diff --git a/context_loader/render.py b/context_loader/render.py
+index 5ee7673..38e0be2 100644
+--- a/context_loader/render.py
++++ b/context_loader/render.py
+@@ -303,6 +303,8 @@ def _tree_line(entry: TreeEntry) -> str:
+     path = display_text(entry.path)
+     if entry.kind == "directory":
+         return f"{path}/"
++    if entry.kind == "empty_directory":
++        return f"{path}/ [empty]"
+     if entry.kind == "symlink":
+         return f"{path}@"
+     if entry.kind == "unreadable_directory":

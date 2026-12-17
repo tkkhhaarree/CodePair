@@ -1,0 +1,12 @@
+diff --git a/context_loader/git.py b/context_loader/git.py
+index 934f354..71da40c 100644
+--- a/context_loader/git.py
++++ b/context_loader/git.py
+@@ -511,7 +511,6 @@ def _working_tree_changes(
+             "--porcelain=v1",
+             "-z",
+             "--untracked-files=all",
+-            "--no-renames",
+             "--ignore-submodules=none",
+         ),
+         deadline=deadline,

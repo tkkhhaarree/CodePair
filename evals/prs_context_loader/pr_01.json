@@ -1,0 +1,26 @@
+{
+  "id": "pr_01",
+  "branch": "pr-01-claude-md",
+  "title": "Read CLAUDE.md as instructions when AGENTS.md is absent",
+  "description": "Many repos keep their agent instructions in CLAUDE.md. Fall back to it when there is no AGENTS.md.",
+  "clean": false,
+  "bugs": [
+    {
+      "file": "context_loader/collect.py",
+      "line": 513,
+      "category": "logic-bug",
+      "description": "The fallback puts a CollectedFile named CLAUDE.md into ProjectContext.instructions, but downstream code identifies the instructions source by the literal name \"AGENTS.md\": application._source_kind returns \"entry_file\" for CLAUDE.md, so the JSON sources list labels the instructions as an entry file (wrong kind for machine consumers), and render._included_source_bodies files its body under \"Project Entry Files\", so whether the instructions body appears in sources depends on the wrong section being included. Fix: treat CLAUDE.md like AGENTS.md in both places (or carry the role explicitly instead of inferring it from the name).",
+      "needs_other_files": true,
+      "needed_chunks": [
+        "context_loader/application.py::_source_kind",
+        "context_loader/render.py::_included_source_bodies"
+      ]
+    }
+  ],
+  "related_files": [
+    "context_loader/application.py",
+    "context_loader/render.py"
+  ],
+  "proof_test": "evals/prs_context_loader/proofs/test_pr_01.py",
+  "fix_patch": "evals/prs_context_loader/proofs/pr_01_fix.diff"
+}

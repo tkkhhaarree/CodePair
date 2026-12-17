@@ -43,8 +43,8 @@ MAX_TOKENS = 300_000  # all tokens of all steps: input (cached or not) + output
 MAX_SECONDS = 180.0
 
 WRAP_UP_NOTE = (
-    "You have no steps left. Call submit_review now with what you have found so far. "
-    "Only report problems you are confident about."
+    "You have no steps left. Call submit_review now with what you have found so far; "
+    "other tools will not run. Only report problems you are confident about."
 )
 
 
@@ -194,6 +194,31 @@ def submit(args: dict[str, Any]) -> tuple[ReviewResult | None, ToolResult]:
     return review, ToolResult(call_id="", output="Review submitted.")
 
 
+def answer_wrap_up(turn: AssistantTurn) -> tuple[ReviewResult | None, list[ToolResult]]:
+    """The wrap-up reply's calls -> (the review, if one is valid; one result per call).
+
+    The wrap-up offers every tool (the model's thinking blocks are tied to the tool list, so
+    it must not change), but only submit_review is acted on. Answering every call keeps the
+    saved conversation complete: no call is left without a result.
+    """
+    review = None
+    results: list[ToolResult] = []
+    for call in turn.tool_calls:
+        if call.name == "submit_review":
+            found, result = submit(call.args)
+            result.call_id = call.id
+            if found is not None:  # a later invalid submit can't wipe out a valid one
+                review = found
+        else:
+            result = ToolResult(
+                call_id=call.id,
+                output="Not run: wrap-up accepts only submit_review.",
+                is_error=True,
+            )
+        results.append(result)
+    return review, results
+
+
 def run_tool(tools: Tools, call: ToolCall) -> ToolResult:
     """Run one tool call (not submit_review). Bad arguments come back as an error result."""
     functions: dict[str, Callable[..., str]] = {
@@ -258,13 +283,12 @@ def build_graph(tools: Tools, *, model: str, effort: str, llm: LLMStep = call_wi
             ]
             new.append(ToolResults(results=skipped))
         new.append(UserText(text=WRAP_UP_NOTE))
-        turn, log = step({**state, "messages": state["messages"] + new}, [SUBMIT_REVIEW])
-        review = None
-        for call in turn.tool_calls:
-            if call.name == "submit_review":
-                review, _ = submit(call.args)
+        # Same tool list as every other step: a changed list invalidates the thinking blocks.
+        turn, log = step({**state, "messages": state["messages"] + new}, TOOLS)
+        review, results = answer_wrap_up(turn)
+        answered = [ToolResults(results=results)] if results else []
         return {
-            "messages": [*new, turn],
+            "messages": [*new, turn, *answered],
             "logs": [log],
             "steps": state["steps"] + 1,
             "tokens": state["tokens"] + _tokens(log),

@@ -892,6 +892,36 @@ log usage -> check `stop_reason` -> validate with Pydantic.
   (`find_usages`) and named them. Lesson: a bug that a smart reader can guess from the diff alone
   doesn't separate the modes; planted bugs must depend on a contract only visible in other files.
 
+### First eval on context-loader (2026-12-17, 10 bug + 4 clean PRs, ~$0.93)
+
+| | Diff only | RAG | Agent |
+|---|---|---|---|
+| Bug recall | 3/10 | 7/10 | 7/9 (+ pr_08 after the fix below: 8/10) |
+| Cross-file bugs | 1/5 | 3/5 | 4/5 |
+| Precision | 46% | 71% | 91% |
+| False alarms on 4 clean PRs | 2 | 3 | 0 |
+
+- On a repo the model has never seen, related code roughly doubles recall. On marshmallow, diff
+  only looked as good as RAG: memory was filling the gaps.
+- The agent is the cleanest reviewer (precision, no false alarms) and fetched the needed code
+  before catching it (5 PRs, mostly at step 2).
+- Each mode misses different PRs; pr_07 (path relative to `--repo`, not the root) beat all three.
+- One run, 14 PRs: 1-2 PR differences are noise; the diff-vs-context gap is the signal.
+
+### Thinking blocks are tied to the conversation (the wrap-up bug)
+
+- The model "thinks" in `thinking` blocks before answering. We send them back on every call, so
+  it keeps its reasoning across steps (that is required with tools).
+- Current Claude models check that a returned thinking block belongs to the *same* conversation:
+  same earlier messages **and the same tool list**. Change either and the API answers 400.
+- Our wrap-up step offered only `submit_review` (to force a final answer), so every review that
+  reached wrap-up failed. Forcing with `tool_choice` isn't allowed on this model either.
+- Fix (option A): offer the same tools on every step; steer with the wrap-up note instead; if the
+  model still calls another tool, answer it "Not run" (`answer_wrap_up`). pr_08 re-run: 9 steps,
+  wrap-up worked, bug caught ($0.08).
+- General rule for agent loops: treat the history and the tool list as append-only. Don't edit
+  or swap them mid-conversation; add a new message instead.
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

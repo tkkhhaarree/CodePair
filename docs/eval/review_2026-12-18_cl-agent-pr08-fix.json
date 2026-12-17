@@ -1,0 +1,93 @@
+{
+  "label": "cl-agent-pr08-fix",
+  "repo": "context-loader",
+  "agent": true,
+  "prs_dir": "evals/prs_context_loader",
+  "summary": {
+    "prs_run": 1,
+    "prs_failed": 0,
+    "bugs_total": 1,
+    "bugs_caught": 1,
+    "recall": 1.0,
+    "cross_file_total": 0,
+    "cross_file_caught": 0,
+    "comments_total": 2,
+    "comments_real": 2,
+    "precision": 1.0,
+    "clean_prs": 0,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.0693961,
+    "reviewer_cost_p95": 0.0693961,
+    "review_latency_mean": 48.02816999994684,
+    "review_latency_p95": 48.02816999994684,
+    "llm_latency_mean": 17.84,
+    "llm_latency_p95": 17.84,
+    "context_lines_mean": 0.0,
+    "context_seconds_mean": 0.0,
+    "needed_in_context": 1,
+    "needed_labelled": 1,
+    "agent_steps_mean": 9.0,
+    "agent_wrapped_up": 1,
+    "judge_cost_total": 0.008058,
+    "total_cost": 0.0774541
+  },
+  "prs": [
+    {
+      "pr_id": "pr_08",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/agents.py",
+          "line": 349,
+          "severity": "major",
+          "message": "`_selection_state` builds the audit reasons with `_ordered_reasons`. That function keeps only reasons listed in `_SELECTION_REASON_ORDER`. This PR doesn't touch that constant, so `exact_path` is probably dropped. Then it never reaches the audit entries or the JSON output (`_selection_document` in application.py). I couldn't read the constant to confirm. If it lacks `exact_path`, the feature does nothing.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause: _ordered_reasons filters by _SELECTION_REASON_ORDER, which lacks exact_path, so the reason is dropped from audit and JSON output. It hedges that it couldn't confirm, but the diagnosis and fix match the known bug."
+        },
+        {
+          "file": "tests/test_agents_selection.py",
+          "line": 238,
+          "severity": "minor",
+          "message": "The new test only asserts `path_match`, which the code already produced before this PR. It never asserts `exact_path`, so it can't catch the reason being dropped. The test name says \"exact path\" but it doesn't test the new behaviour.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The PR adds the `exact_path` reason, but the new test only asserts `path_match`, which existed before. The new behavior is never tested, so removing it would not fail any test. The comment is accurate and the suggested fix is reasonable."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.0693961,
+      "review_latency": 48.02816999994684,
+      "llm_latency": 17.84,
+      "judge_cost": 0.008058,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 9,
+      "wrapped_up": true,
+      "agent_calls": [
+        "read_file('context_loader/agents.py', 290, 352)",
+        "search_code('path_match reasons focus_match')",
+        "find_usages('_section_relevance'), search_code('reasons sorted tuple selection entry budget_fallback')",
+        "find_definition('_ordered_reasons')",
+        "search_code('_SELECTION_REASON_ORDER')",
+        "read_file('context_loader/agents.py', 140, 166)",
+        "search_code('_SELECTION_REASON_ORDER = (')",
+        "read_file('context_loader/agents.py', 1, 90)",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/agents.py::_ordered_reasons": 4
+      },
+      "error": null
+    }
+  ]
+}

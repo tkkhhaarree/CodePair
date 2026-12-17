@@ -10,8 +10,8 @@ from app.reviewer.agent import (
     MAX_SECONDS,
     MAX_STEPS,
     MAX_TOKENS,
-    SUBMIT_REVIEW,
     WRAP_UP_NOTE,
+    answer_wrap_up,
     over_limit,
     run_agent,
     run_tool,
@@ -188,7 +188,8 @@ def test_agent_without_submit_is_wrapped_up():
     llm = FakeLLM(turn(text="Looks fine to me."), turn(call("submit_review", REVIEW)))
     result = run(llm)
     assert result.review is not None and result.wrapped_up is True
-    assert llm.calls[1]["tools"] == [SUBMIT_REVIEW]  # the wrap-up call offers only submit
+    # the wrap-up offers the same tools as every step (thinking blocks are tied to the list)
+    assert llm.calls[1]["tools"] == llm.calls[0]["tools"] == agent.TOOLS
     assert llm.calls[1]["messages"][-1] == UserText(text=WRAP_UP_NOTE)
 
 
@@ -217,6 +218,53 @@ def test_wrap_up_without_submit_gives_no_review():
     llm = FakeLLM(turn(text="Fine."), turn(text="Still fine."))
     result = run(llm)
     assert result.review is None and result.wrapped_up is True
+
+
+def test_wrap_up_answers_every_call_and_runs_only_submit():
+    llm = FakeLLM(
+        turn(text="Fine."),
+        turn(call("read_file", {"path": "pkg/a.py"}), call("submit_review", REVIEW, id="t2")),
+    )
+    result = run(llm)
+    assert result.review is not None and result.wrapped_up is True
+    answered = result.messages[-1]
+    assert isinstance(answered, ToolResults)
+    assert [r.call_id for r in answered.results] == ["t1", "t2"]
+    assert answered.results[0].is_error and answered.results[0].output.startswith("Not run")
+    assert not answered.results[1].is_error
+
+
+def test_wrap_up_with_another_tool_only_gives_no_review():
+    llm = FakeLLM(turn(text="Fine."), turn(call("find_usages", {"name": "f"})))
+    result = run(llm)
+    assert result.review is None and result.wrapped_up is True
+    assert result.messages[-1].results[0].is_error  # answered, not run
+
+
+# --- answer_wrap_up (yours) ---
+
+
+def test_answer_wrap_up_valid_submit():
+    review, results = answer_wrap_up(turn(call("submit_review", REVIEW, id="s")))
+    assert review is not None and review.summary == "One bug."
+    assert len(results) == 1 and results[0].call_id == "s" and not results[0].is_error
+
+
+def test_answer_wrap_up_invalid_submit():
+    review, results = answer_wrap_up(turn(call("submit_review", {"summary": "x"}, id="s")))
+    assert review is None
+    assert results[0].call_id == "s" and results[0].is_error
+
+
+def test_answer_wrap_up_other_tool_is_not_run():
+    review, results = answer_wrap_up(turn(call("read_file", {"path": "a.py"}, id="r")))
+    assert review is None
+    assert results[0].call_id == "r" and results[0].is_error
+    assert results[0].output.startswith("Not run")
+
+
+def test_answer_wrap_up_no_calls():
+    assert answer_wrap_up(turn(text="Fine.")) == (None, [])
 
 
 def test_tool_list_is_what_the_graph_offers():

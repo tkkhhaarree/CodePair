@@ -1,0 +1,47 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index d3081e8..6165805 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -171,10 +171,20 @@ _AUDIT_NO_INDEX_LINE = "- Omitted content has no available heading index; read t
+ 
+ 
+ def _audit_heading(heading: str) -> str:
+-    safe = display_text(heading).strip()
++    stripped = heading.strip(" ")
++    safe = display_text(stripped)
+     if len(safe) <= 160:
+         return safe
+-    return f"{safe[:159]}…"
++    # Cut between characters, not inside an escape: a cut "\x8" would read as another byte.
++    pieces: list[str] = []
++    used = 0
++    for character in stripped:
++        piece = display_text(character)
++        if used + len(piece) > 159:
++            break
++        pieces.append(piece)
++        used += len(piece)
++    return f"{''.join(pieces)}…"
+ 
+ 
+ def _audit_index_line(entry: AgentsSectionAuditEntry) -> str:
+diff --git a/tests/test_overhaul_140.py b/tests/test_overhaul_140.py
+index 28c400d..108a6be 100644
+--- a/tests/test_overhaul_140.py
++++ b/tests/test_overhaul_140.py
+@@ -213,6 +213,15 @@ def test_audit_heading_escapes_ansi_sequences(tmp_path: Path) -> None:
+     assert "\\x1b[31mEvil Title" in audit
+ 
+ 
++def test_long_audit_heading_is_cut_between_escapes() -> None:
++    heading = "A" * 157 + "\x1b" * 4
++    entry = agents.AgentsSectionAuditEntry(heading, 2, ())
++
++    line = agents._audit_index_line(entry)
++
++    assert line == "- H2 " + "A" * 157 + "…"
++
++
+ def test_directory_tree_excludes_caches_keeps_git_and_stops_when_full(tmp_path: Path) -> None:
+     repo = _init_repo(tmp_path / "repo")
+     for cache_dir in (".venv", "__pycache__", ".pytest_cache", "node_modules", "dist"):

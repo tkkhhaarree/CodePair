@@ -1,0 +1,9 @@
+{
+  "id": "pr_c2",
+  "branch": "pr-c2-tree-caches",
+  "title": "Directory tree: also skip Gradle, Turborepo and SvelteKit caches",
+  "description": "These build caches can hold thousands of files and crowd real source out of the 300-entry tree.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

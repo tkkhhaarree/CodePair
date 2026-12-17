@@ -41,3 +41,15 @@ byte-identical output across runs (five determinism tests failed). Ideas rejecte
 because existing tests already pin them: a new `Availability` reason without a display sentence,
 nested-scan symlink following, compact JSON skipping the nested scan, a bigger change-list limit,
 parsing commands from the displayed (8 KiB) entry files.
+
+## Clean PRs (no bug: they measure false alarms)
+
+Same rules as the bug PRs (upstream suite and ruff pass, comparable size, a test in the PR), no
+proof test.
+
+| PR | Change |
+|---|---|
+| pr_c1 | `--focus` ignores generic request words (`add`, `implement`, `need`, `needs`, `please`) |
+| pr_c2 | Directory tree also skips `.gradle`, `.svelte-kit` and `.turbo` |
+| pr_c3 | Declared commands also read Poetry's `[tool.poetry.scripts]` (string values only, like `[project.scripts]`) |
+| pr_c4 | A long audit heading is cut between characters, never inside an escape such as `\x1b` |

@@ -1,0 +1,50 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index d3081e8..4f438f8 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -30,6 +30,7 @@ _SHORT_TECHNICAL_TOKENS = frozenset(
+ )
+ _MATCH_TOKEN_STOPWORDS = frozenset(
+     {
++        "add",
+         "and",
+         "code",
+         "docs",
+@@ -37,9 +38,13 @@ _MATCH_TOKEN_STOPWORDS = frozenset(
+         "files",
+         "for",
+         "from",
++        "implement",
+         "into",
+         "must",
++        "need",
++        "needs",
+         "path",
++        "please",
+         "project",
+         "section",
+         "should",
+diff --git a/tests/test_agents_selection.py b/tests/test_agents_selection.py
+index 8b592ef..ec204fa 100644
+--- a/tests/test_agents_selection.py
++++ b/tests/test_agents_selection.py
+@@ -224,6 +224,19 @@ def test_short_path_component_selects_a_late_heading(
+     assert "path_match" in _entry(source, heading).reasons
+ 
+ 
++def test_generic_request_words_in_focus_do_not_select_sections(tmp_path: Path) -> None:
++    content = (
++        "# Demo\n\n## Large Unrelated\n"
++        + "unrelated filler line\n" * 1000
++        + "\n## Please Read\nAdd notes here when you need to implement something.\n"
++        + "GENERIC_TARGET\n"
++    )
++
++    source = _collect(tmp_path, content, focus="please implement add need")
++
++    assert "GENERIC_TARGET" not in source.content
++
++
+ def test_short_focus_also_matches_section_bodies(tmp_path: Path) -> None:
+     content = (
+         "# Demo\n\n## Large Unrelated\n"

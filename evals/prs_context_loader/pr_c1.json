@@ -1,0 +1,9 @@
+{
+  "id": "pr_c1",
+  "branch": "pr-c1-focus-stopwords",
+  "title": "AGENTS selection: ignore generic request words in --focus",
+  "description": "Task text passed as --focus often starts with words like \"please add\" or \"need to implement\". Treat those as stopwords so they can't pull in unrelated sections.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

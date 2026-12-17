@@ -1,0 +1,9 @@
+{
+  "id": "pr_c3",
+  "branch": "pr-c3-poetry-scripts",
+  "title": "Declared commands: read Poetry's [tool.poetry.scripts]",
+  "description": "Many Poetry projects still declare their CLI under [tool.poetry.scripts] instead of [project.scripts]; list those too.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

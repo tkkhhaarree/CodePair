@@ -1,0 +1,9 @@
+{
+  "id": "pr_c4",
+  "branch": "pr-c4-audit-heading-cut",
+  "title": "AGENTS audit: never cut a long heading inside an escape sequence",
+  "description": "Long headings are cut to 160 characters after escaping, which can split an escape like \\x1b into \\x1. Cut between characters instead.",
+  "clean": true,
+  "bugs": [],
+  "related_files": []
+}

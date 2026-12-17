@@ -1,0 +1,58 @@
+diff --git a/context_loader/model.py b/context_loader/model.py
+index 0aa7b14..29b17f6 100644
+--- a/context_loader/model.py
++++ b/context_loader/model.py
+@@ -36,13 +36,16 @@ DIRECTORY_TREE_INCOMPLETE_NOTE_EXAMPLES = 3
+ DIRECTORY_TREE_INCOMPLETE_STATUS_LIMIT = 8
+ DIRECTORY_TREE_EXCLUDED_DIRECTORIES = frozenset(
+     {
++        ".gradle",
+         ".mypy_cache",
+         ".next",
+         ".nox",
+         ".nuxt",
+         ".pytest_cache",
+         ".ruff_cache",
++        ".svelte-kit",
+         ".tox",
++        ".turbo",
+         ".venv",
+         "__pycache__",
+         "build",
+diff --git a/docs/reference.md b/docs/reference.md
+index 6b8fdf0..a3dbf9a 100644
+--- a/docs/reference.md
++++ b/docs/reference.md
+@@ -215,7 +215,7 @@ bullet is a per-component, read or capture bound, as each one states:
+ - Declared commands: 8 KiB (extracted from up to 256 KiB of each command-bearing entry file)
+ - Recent commits: 8 commits, bounded to 4 KiB (512 bytes per subject)
+ - Directory tree: 12 KiB of listing body, 300 entries, and depth 2 (excluding common
+-  cache/build/dependency directories such as `.venv`, `node_modules`, `__pycache__`,
++  cache/build/dependency directories such as `.venv`, `node_modules`, `__pycache__`, `.gradle`,
+   `.pytest_cache`, `dist`, `build`, `target`). Each directory is
+   retains and classifies up to 512 entries, keeping the alphabetically first names so the listing never
+   depends on operating system order. A directory that holds more is reported by a single
+diff --git a/tests/test_overhaul_140.py b/tests/test_overhaul_140.py
+index 28c400d..46cb6d2 100644
+--- a/tests/test_overhaul_140.py
++++ b/tests/test_overhaul_140.py
+@@ -213,6 +213,19 @@ def test_audit_heading_escapes_ansi_sequences(tmp_path: Path) -> None:
+     assert "\\x1b[31mEvil Title" in audit
+ 
+ 
++def test_directory_tree_excludes_framework_caches(tmp_path: Path) -> None:
++    repo = _init_repo(tmp_path / "repo")
++    for cache_dir in (".gradle", ".svelte-kit", ".turbo"):
++        (repo / cache_dir).mkdir()
++        (repo / cache_dir / "noise.txt").write_text("n\n", encoding="utf-8")
++    (repo / "src").mkdir()
++
++    paths = [entry.path for entry in collect_project_context(repo).directory_tree.entries]
++
++    assert "src" in paths
++    assert not any(path.startswith((".gradle", ".svelte-kit", ".turbo")) for path in paths)
++
++
+ def test_directory_tree_excludes_caches_keeps_git_and_stops_when_full(tmp_path: Path) -> None:
+     repo = _init_repo(tmp_path / "repo")
+     for cache_dir in (".venv", "__pycache__", ".pytest_cache", "node_modules", "dist"):

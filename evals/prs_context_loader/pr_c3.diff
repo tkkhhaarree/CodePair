@@ -1,0 +1,51 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..90be148 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -154,11 +154,16 @@ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+     except (tomllib.TOMLDecodeError, ValueError):
+         return (DeclaredCommand(source.name, parse_error=True),)
+     project = document.get("project")
+-    if not isinstance(project, dict):
+-        return ()
++    tool = document.get("tool")
++    poetry = tool.get("poetry") if isinstance(tool, dict) else None
++    # Poetry projects that predate PEP 621 declare scripts under [tool.poetry.scripts].
++    tables = (
++        project.get("scripts") if isinstance(project, dict) else None,
++        project.get("gui-scripts") if isinstance(project, dict) else None,
++        poetry.get("scripts") if isinstance(poetry, dict) else None,
++    )
+     declarations: list[tuple[str, int, str]] = []
+-    for table_order, table_name in enumerate(("scripts", "gui-scripts")):
+-        table = project.get(table_name)
++    for table_order, table in enumerate(tables):
+         if not isinstance(table, dict):
+             continue
+         declarations.extend(
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..1fe22e5 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -845,6 +845,21 @@ $(GENERATED):
+     assert "{broken json" in entries
+ 
+ 
++def test_poetry_scripts_are_declared_commands(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    (repo / "pyproject.toml").write_text(
++        '[tool.poetry]\nname = "demo"\n\n[tool.poetry.scripts]\n'
++        'serve = "demo.cli:serve"\nbuild = { reference = "build.sh", type = "file" }\n',
++        encoding="utf-8",
++    )
++
++    result = _run(repo)
++
++    assert result.returncode == 0
++    commands = _section(result.stdout.decode("utf-8"), "Declared Commands", "Project Entry Files")
++    assert commands == "- `serve` → `demo.cli:serve`"
++
++
+ @pytest.mark.parametrize("attributes", ["[private]\n[group('internal')]", "[no-cd]\n[private]"])
+ def test_stacked_just_attributes_preserve_private_recipes(tmp_path: Path, attributes: str) -> None:
+     repo = _repository(tmp_path)

@@ -1,0 +1,547 @@
+{
+  "label": "cl-agent",
+  "repo": "context-loader",
+  "agent": true,
+  "prs_dir": "evals/prs_context_loader",
+  "summary": {
+    "prs_run": 14,
+    "prs_failed": 1,
+    "bugs_total": 9,
+    "bugs_caught": 7,
+    "recall": 0.7777777777777778,
+    "cross_file_total": 5,
+    "cross_file_caught": 4,
+    "comments_total": 11,
+    "comments_real": 10,
+    "precision": 0.9090909090909091,
+    "clean_prs": 4,
+    "false_alarms_on_clean": 0,
+    "comments_dropped_by_filter": 0,
+    "reviewer_cost_mean": 0.018025076923076925,
+    "reviewer_cost_p95": 0.040609900000000004,
+    "review_latency_mean": 10.166332369231476,
+    "review_latency_p95": 32.98548610002035,
+    "llm_latency_mean": 6.371538461538462,
+    "llm_latency_p95": 9.989999999999998,
+    "context_lines_mean": 0.0,
+    "context_seconds_mean": 0.0,
+    "needed_in_context": 5,
+    "needed_labelled": 8,
+    "agent_steps_mean": 2.1538461538461537,
+    "agent_wrapped_up": 0,
+    "judge_cost_total": 0.05249,
+    "total_cost": 0.286816
+  },
+  "prs": [
+    {
+      "pr_id": "pr_01",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/collect.py",
+          "line": 513,
+          "severity": "major",
+          "message": "The fallback CollectedFile is named CLAUDE.md, but downstream code assumes the instructions file is AGENTS.md. application._source_kind only maps the name \"AGENTS.md\" to \"agents\", so a CLAUDE.md source is reported as kind \"entry_file\" in JSON/markdown output. The selection audit in agents.py also seems to hardcode the source as AGENTS.md (the size calculation uses source=\"AGENTS.md\"). The audit and its budget may therefore name the wrong file. Update _source_kind, and make the audit take source.name.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the core root cause: the CLAUDE.md fallback is stored as instructions but downstream _source_kind only maps \"AGENTS.md\" to agents, so it gets labeled entry_file. It adds an extra agents.py concern, but the main bug is captured and the fix matches."
+        },
+        {
+          "file": "context_loader/collect.py",
+          "line": 512,
+          "severity": "minor",
+          "message": "The fallback fires only on NOT_PRESENT. If AGENTS.md exists but is unusable (a symlink or unreadable file), CLAUDE.md is ignored. If it is a symlink, whether CLAUDE.md should be read is a policy question and is not documented. If CLAUDE.md is itself unusable, its skip status replaces the AGENTS.md NOT_PRESENT status, which changes the status output.",
+          "real": false,
+          "matched_bug": null,
+          "judge_reason": "The comment is speculative and mostly describes intended behavior. Falling back only on NOT_PRESENT is a reasonable design choice, and the claim that CLAUDE.md's unusable status replaces NOT_PRESENT is accurate but arguably desirable. The only concrete point is the lack of tests, and the diff shows none, but the comment is vague and hedged, with unclear policy concerns."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.040609900000000004,
+      "review_latency": 32.98548610002035,
+      "llm_latency": 9.989999999999998,
+      "judge_cost": 0.007980000000000001,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 3,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/collect.py', 480, 530), find_definition('_select_agents_content')",
+        "search_code('source=\"AGENTS.md\" audit source name'), find_usages('AGENTS.md')",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/application.py::_source_kind": 2
+      },
+      "error": null
+    },
+    {
+      "pr_id": "pr_02",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/collect.py",
+          "line": 364,
+          "severity": "major",
+          "message": "The new kind \"empty_directory\" is not handled in render._tree_line. It checks \"directory\", \"symlink\", the unreadable kinds and \"scan_limit_directory\", then falls through to `return path`. An empty directory is therefore printed as `empty`, with no trailing slash and no marker. That looks like a file, which is worse than before because it used to print `empty/`. Other consumers that match on kind == \"directory\" (JSON/machine output, status building) also stop treating these entries as directories. The existing test_cli tests had to be edited to add a child file, which suggests existing output changed.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause: render._tree_line doesn't handle the new \"empty_directory\" kind, falls through to `return path`, and prints the empty directory without a trailing slash so it looks like a file. It also suggests essentially the same fix."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.03308609999999999,
+      "review_latency": 13.590858199982904,
+      "llm_latency": 9.04,
+      "judge_cost": 0.003616,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 3,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/collect.py', 280, 400)",
+        "search_code('scan_limit_directory kind rendering of tree entries'), find_usages('unreadable_directory')",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/render.py::_tree_line": 2
+      },
+      "error": null
+    },
+    {
+      "pr_id": "pr_03",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/render.py",
+          "line": 36,
+          "severity": "major",
+          "message": "`instructions-first` is added to VALID_LAYOUTS, but `context_loader/cli.py` `_parser` still hardcodes `choices=(\"default\", \"cache-friendly\")` for `--layout`. Running `--layout instructions-first` fails with an argparse error, so the feature is unreachable from the CLI. The help text also doesn't mention it.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause: the CLI's hardcoded argparse choices in cli._parser omit the new layout, so `--layout instructions-first` errors and the feature is unreachable. Its suggested fix also matches the known fix of deriving the choices from VALID_LAYOUTS."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.0269614,
+      "review_latency": 10.693186499993317,
+      "llm_latency": 6.77,
+      "judge_cost": 0.00362,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 3,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/render.py', 400, 500)",
+        "search_code('cache-friendly layout choices')",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/cli.py::_parser": 2
+      },
+      "error": null
+    },
+    {
+      "pr_id": "pr_04",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/git.py",
+          "line": 513,
+          "severity": "critical",
+          "message": "With `-z` and renames enabled, `git status --porcelain=v1` emits `R  new\\0old\\0`. The `old` path has no `XY ` prefix. `consume` treats every NUL-terminated record as `XY path`. So the origin record is misparsed, or raises ContextLoaderError('unable to parse repository Git state') when `record[2:3] != b' '`. A repo with any staged rename (`git mv a b`) would then fail to collect state. If the origin does happen to parse (e.g. a name like `ab c`), it produces a bogus change entry. The count and truncation logic are also off. Entries are sorted by path, so the rename origin would also need to stay attached to its record.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause (removed --no-renames leads to rename records with a bare source path record) and the same failure (consume misparses and raises ContextLoaderError for staged renames), and suggests the same fixes."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.011971899999999999,
+      "review_latency": 6.370825199992396,
+      "llm_latency": 5.69,
+      "judge_cost": 0.003336,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/git.py', 480, 580)",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/git.py::_working_tree_changes": 1
+      },
+      "error": null
+    },
+    {
+      "pr_id": "pr_05",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 1,
+      "cross_file_caught": 1,
+      "comments": [
+        {
+          "file": "context_loader/filesystem.py",
+          "line": 267,
+          "severity": "major",
+          "message": "Breaking at the first overflow skips validation of the rest of the file. A file whose first chunks overflow the limit but which has a NUL byte or invalid UTF-8 later on used to return ENCODING with empty text. It now returns PRESENT with truncated text. The same applies to files over FILE_SCAN_LIMIT_BYTES, which used to return UNREADABLE. The returned `source_characters` is also now only a partial count, not the file's total. Callers that report or use it, such as size or truncation info, will get wrong numbers. Also, a trailing '\\r' left in `pending_carriage_return` is counted after the loop, even though the file was not read to the end. If the early exit is intended, check how callers use `source_characters` and the ENCODING/UNREADABLE results. Otherwise keep reading and validating without storing the data.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment targets the same break at line 267 and identifies both consequences from the known bug: validation of the rest of the file is skipped (NUL/invalid UTF-8) and source_characters becomes only a partial count that callers would misreport. Its suggested fix (remove the break, keep scanning, skip only buffering) matches the known fix."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.012566200000000001,
+      "review_latency": 7.79785080003785,
+      "llm_latency": 7.11,
+      "judge_cost": 0.004066,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": false,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/filesystem.py', 200, 300)",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_06",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/collect.py",
+          "line": 150,
+          "severity": "major",
+          "message": "`_collect_commands` (around line 247) only handles `source.name == \"Makefile\"`. When the lowercase `makefile` is selected here, its targets are never parsed. A repo with only `makefile` containing `lower:` gets the entry file shown, but no `make lower` under Declared Commands. The justfile branch already accepts both spellings. The new test doesn't check the commands section, so it won't catch this.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The review comment identifies the same root cause: _collect_commands only handles source.name == \"Makefile\", so a lowercase makefile's targets are never parsed and no `make` commands appear under Declared Commands, with the justfile precedent noted. The fix matches too."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.034556,
+      "review_latency": 15.83522740000626,
+      "llm_latency": 9.17,
+      "judge_cost": 0.003756,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": true,
+      "agent_steps": 3,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/collect.py', 100, 160), search_code('ENTRY_FILE_SPECS definition')",
+        "find_usages('_COMMAND_ENTRY_NAMES'), search_code('Makefile target parsing commands')",
+        "submit_review"
+      ],
+      "needed_seen_at": {
+        "context_loader/collect.py::_collect_commands": 2
+      },
+      "error": null
+    },
+    {
+      "pr_id": "pr_07",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 0,
+      "cross_file_total": 1,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/cli.py",
+          "line": 103,
+          "severity": "minor",
+          "message": "os.path.relpath is lexical and uses the raw --repo string. If --repo is a symlink or non-normalized (README says symlinks are normalized), an absolute path under the real location, for example from an editor, becomes '../..' and is rejected, even though it is inside the repository. On Windows, a path on a different drive makes relpath raise ValueError. That is probably not handled by this try block, so it could crash instead of giving a clean error. Resolve both sides with os.path.realpath before relpath, and catch ValueError.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "relpath is purely lexical against the raw --repo string, so a symlinked or non-normalized --repo (e.g. macOS /tmp vs /private/tmp) with an absolute editor path under the real location yields a '../..' result that is rejected despite being inside the repo. The PR says symlinks are normalized, so this is a real edge case. The Windows cross-drive ValueError is also real; the surrounding try block likely only catches specific errors, so it could crash. The suggestion is reasonable."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.01201,
+      "review_latency": 6.484924599993974,
+      "llm_latency": 5.85,
+      "judge_cost": 0.011604,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": false,
+      "agent_steps": 1,
+      "wrapped_up": false,
+      "agent_calls": [
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_08",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.0,
+      "review_latency": 0.0,
+      "llm_latency": 0.0,
+      "judge_cost": 0.0,
+      "model": "",
+      "effort": "",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 0,
+      "wrapped_up": null,
+      "agent_calls": [],
+      "needed_seen_at": {},
+      "error": "reviewer: LLMError: API call failed: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'messages.3.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. The `tools` list differs from the one this block was created with.'}, 'request_id': 'req_011Ci7kMrxhidiFKQgwKQEih'}"
+    },
+    {
+      "pr_id": "pr_09",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.0122238,
+      "review_latency": 8.58815989998402,
+      "llm_latency": 4.82,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": false,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "search_code('chars_omitted chars_selected computed')",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_10",
+      "clean": false,
+      "bugs_total": 1,
+      "bugs_caught": 1,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/collect.py",
+          "line": 184,
+          "severity": "major",
+          "message": "`packageManager` is not validated as a string. A package.json with `\"packageManager\": null` or a number/object (alongside valid scripts) makes `.split` raise AttributeError, crashing collection. Previously such files worked. The value is also interpolated unsanitized into the command shown, so arbitrary text such as \"foo bar@1\" is rendered.",
+          "real": true,
+          "matched_bug": 0,
+          "judge_reason": "The comment identifies the same root cause (packageManager not validated as a string, so null/number/object makes .split raise AttributeError and crash collection) at the same line, and its suggested fix uses an isinstance check with fallback to npm. The extra note about unsanitized interpolation is additional but does not detract."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.0102769,
+      "review_latency": 5.668839299993124,
+      "llm_latency": 5.12,
+      "judge_cost": 0.003712,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/collect.py', 165, 192)",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_c1",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/agents.py",
+          "line": 33,
+          "severity": "minor",
+          "message": "`_MATCH_TOKEN_STOPWORDS` is shared by `_matching_tokens`, which also tokenizes section headings, section bodies and the file path. Adding \"add\", \"implement\", \"need\" and \"please\" therefore removes them from those sides too. Focus \"add plugin\" can no longer match a heading such as \"## Add Plugin\" on the word \"add\". A path like `docs/add.md` or `implement/...` also loses its path_match tokens. The PR only intends to filter request words in the focus text. Use a separate focus-only stopword set, or pass an extended set only when tokenizing the focus.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The claim that `_MATCH_TOKEN_STOPWORDS` is shared by `_matching_tokens` for headings, bodies and paths is plausible given the name and existing entries like \"docs\", \"path\" and \"section\", though the diff doesn't show it. If so, the side effect is real: headings like \"Add Plugin\" lose \"add\" as a match token, though \"plugin\" would still match, so the impact is modest. It is a legitimate design concern, and the test only checks focus behavior. The risk is a guess about unseen code, but it is likely true."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.0130749,
+      "review_latency": 9.38785940001253,
+      "llm_latency": 6.37,
+      "judge_cost": 0.00539,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "search_code('_MATCH_TOKEN_STOPWORDS usage')",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_c2",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.00535,
+      "review_latency": 2.812182399968151,
+      "llm_latency": 2.23,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 1,
+      "wrapped_up": false,
+      "agent_calls": [
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_c3",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [
+        {
+          "file": "context_loader/collect.py",
+          "line": 163,
+          "severity": "nit",
+          "message": "A pyproject.toml that declares the same script in both [project.scripts] and [tool.poetry.scripts] (common during a PEP 621 migration) now gets two entries with the same name. They may have different targets. Poetry prefers [project.scripts] when [project] is present, so the output is redundant or misleading. The new test doesn't cover this case.",
+          "real": true,
+          "matched_bug": null,
+          "judge_reason": "The comment claims duplicate entries when both tables declare the same script. The diff shows the tables are all extended into declarations with no dedupe visible, so duplicates are plausible; there may be later dedupe by name that we can't see. The scenario is realistic during migration. But the claim that Poetry prefers [project.scripts] is roughly true in Poetry 2. Severity nit, still a legit edge case, though unverified code beyond the diff may dedupe."
+        }
+      ],
+      "dropped": 0,
+      "reviewer_cost": 0.012868000000000001,
+      "review_latency": 7.027441900048871,
+      "llm_latency": 6.319999999999999,
+      "judge_cost": 0.00541,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "read_file('context_loader/collect.py', 135, 210)",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    },
+    {
+      "pr_id": "pr_c4",
+      "clean": true,
+      "bugs_total": 0,
+      "bugs_caught": 0,
+      "cross_file_total": 0,
+      "cross_file_caught": 0,
+      "comments": [],
+      "dropped": 0,
+      "reviewer_cost": 0.0087709,
+      "review_latency": 4.919479099975433,
+      "llm_latency": 4.35,
+      "judge_cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "context_chunks": 0,
+      "context_lines": 0,
+      "context_seconds": 0.0,
+      "needed_in_context": null,
+      "agent_steps": 2,
+      "wrapped_up": false,
+      "agent_calls": [
+        "find_definition('display_text')",
+        "submit_review"
+      ],
+      "needed_seen_at": {},
+      "error": null
+    }
+  ]
+}

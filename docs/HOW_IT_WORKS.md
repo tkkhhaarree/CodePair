@@ -491,6 +491,12 @@ not wired up everywhere* (a new name, kind, reason or option that another functi
   fetched the needed code before catching the bug in 6 PRs (mostly at step 2).
 - **Retrieval leaves gaps:** RAG's prompt contained the needed chunk in only 3 of 9 labelled PRs.
 - **Every mode missed pr_07** (absolute `--path` made relative to `--repo` instead of the repo root).
+  Known hard case, investigated 2026-12-22: all three commented on the right line with real but
+  different issues (symlinks, Windows drives, no inside-repo check); none saw that `--repo` may be
+  a subfolder (shown only in `git.py`; even the diff's `require_repository_root=...markdown` line
+  hints at it). The agent submitted at step 1 with **no lookups**, its only bug PR without any.
+  So: didn't look, not couldn't find. No prompt change on one PR's evidence (that would be tuning
+  to the test); recheck whether this repeats in M5/M6 agent runs.
 - One run, 14 PRs: 1-2 PR differences are noise; the diff-only vs context gap is the signal.
 
 ## Key design decisions and trade-offs
@@ -694,6 +700,7 @@ spans (turned off): ours carry the agent name and effort and stay the same if th
 | Agent step cut off or refused | `call_with_tools` raises `LLMError`, still logged with its cost; the graph decides what to do (M4) |
 | Planted bug is already caught by the repo's own tests | Every bug PR must pass the upstream suite in the sandbox; 5 candidates were dropped for this (real review only sees code that passed CI) |
 | Agent changes the tool list mid-run, API rejects old thinking blocks (400) | Same tool list on every step, wrap-up included; history and tools treated as append-only (decision #25) |
+| Agent skips lookups when the diff looks self-contained, misses a cross-file bug (pr_07) | Known, not fixed: seen once; recheck in M5/M6 runs before adding a prompt rule ("look up what the changed value is passed to") |
 | Each LLM call traced twice, cost counted twice (the SDK's own spans) | Found by reading the first real trace; SDK tracing off with `Anthropic(open_telemetry=False)` (decision #29) |
 | Tracing service down or keys missing | Tracing is optional: no keys = off; sending happens in the background, so a review never waits on or fails because of Langfuse |
 

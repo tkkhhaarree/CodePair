@@ -906,6 +906,12 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - The agent is the cleanest reviewer (precision, no false alarms) and fetched the needed code
   before catching it (5 PRs, mostly at step 2).
 - Each mode misses different PRs; pr_07 (path relative to `--repo`, not the root) beat all three.
+  Why (looked into 2026-12-22): every mode found real side issues on the right line, but the key
+  fact (`--repo` can be a subfolder) is in another file. The agent answered at step 1 without
+  looking anything up, because the diff looked self-contained. Lesson: an agent with tools can
+  still miss by being overconfident. "Didn't look" and "couldn't find" need different fixes.
+- Why no prompt fix: changing the prompt until one eval PR passes is overfitting to the test
+  set. Wait for the same pattern in more runs, then fix and re-measure on the whole set.
 - One run, 14 PRs: 1-2 PR differences are noise; the diff-vs-context gap is the signal.
 
 ### Thinking blocks are tied to the conversation (the wrap-up bug)

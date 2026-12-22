@@ -12,12 +12,11 @@ M3 done: related code from the indexed repo (`--repo marshmallow`) -
 `docs/eval/review_2026-12-03_m3-rag.md`: recall 11/11 (the baseline's one miss, pr_23, now caught),
 precision 15/17, 0 false alarms, ~$0.021 and ~8.5 s per PR. On all 22 PRs: recall ties diff only
 (14/17), precision up (83% vs 73%), 0 false alarms, ~2x the cost.
-M4 in progress (reviewer agent with tools): step 1 tools (`app/tools/repo.py`), step 2 one LLM
-step with tools (`call_with_tools`) and step 3 the LangGraph loop (`app/reviewer/agent.py`) done;
-step 4 (agent mode in `review_diff` + `--agent` CLI) and step 5 (eval on 8 PRs,
-`review_2026-12-16_m4-agent-8.md`: recall 4/6, precision 5/5, 0 false alarms, ~$0.021 per PR; 2
-of the 4 catches came from memory, not from fetched code) done. Decided to move the demo repo to
-`context-loader` (post-cutoff, see below); next: build its review set, then step 6 (Langfuse).
+M4 done (reviewer agent with tools): tools (`app/tools/repo.py`), one LLM step with tools
+(`call_with_tools`), the LangGraph loop (`app/reviewer/agent.py`), `--agent` CLI, evals, and
+Langfuse tracing (`app/llm/tracing.py`, on when the keys are in `.env`). Demo repo moved to
+`context-loader` (post-cutoff, see below); on its 14 PRs: diff only 3/10, RAG 7/10, agent 8/10
+with 91% precision and 0 false alarms. Next: the developer task set, then M5.
 
 ---
 
@@ -64,12 +63,15 @@ marshmallow repo -> index/chunk.py (+ languages.py) -> index/embed.py -> index/s
                               retrieve/keyword.py (words)  <-----------------+
                               retrieve/vector.py  (meaning) <----------------+
 
-REVIEWER AGENT (M4, in progress)
+REVIEWER AGENT (M4)
 reviewer/agent.py (LangGraph) --> llm/ call_with_tools()  one step: conversation + tools -> next turn
         |  runs the tool calls the model asks for
         v
 tools/repo.py  read_file (PR version, on disk) | find_definition, find_usages, get_tests_for,
                search_code (index = code before the PR, reuses retrieve/)
+
+TRACING (M4, optional)
+llm/tracing.py  review step (review.py) > LLM calls (claude.py) + tool calls (@traced) -> Langfuse
 ```
 
 - **Target codebase:** now `xuanheng-tech/context-loader` (Apache-2.0, created after the model's
@@ -291,7 +293,7 @@ Reports: `review_2026-12-03_m2-diff-only-22.md`, `review_2026-12-03_m3-rag-22.md
 - **Next time:** a small, little-known repo (where memory can't help) is the honest way to measure
   RAG and agents. Evals now run on a small subset with a cheaper judge to keep cost down.
 
-### M4 reviewer agent (in progress)
+### M4 reviewer agent
 
 Instead of our code choosing the context (M3), the model chooses: it calls tools to look things up,
 and our code runs them.
@@ -364,6 +366,33 @@ START -> agent --should_continue--> tools --after_tools--> agent (loop)
 | `app/reviewer/review.py` | `review_diff(..., agent=True)` (needs `repo`): ruff -> first message without related code (option A, decision #26) -> PR tree in a temp folder + `RepoTools` -> `run_agent` -> post-filter. `ReviewOutput.log` = all calls added up (`total_log`), `ReviewOutput.agent` = the run (conversation, per-call logs, steps, wrapped_up). No review after wrap-up -> empty review with a note in the summary |
 | `app/reviewer/__main__.py` | `--agent`: prints the trace (each step's tool calls and arguments), then the review, then total tokens (incl. cached) and cost |
 | `app/reviewer/prompt.py` | `AGENT_SYSTEM_PROMPT` = the same rules as `SYSTEM_PROMPT` + how to use the tools (which code version each shows) + security (tool results are untrusted too). `SYSTEM_PROMPT` unchanged byte for byte |
+
+### M4 tracing with Langfuse (step 6, 2026-12-22)
+
+Our call log is one flat line per LLM call. A trace shows one whole review as a tree of steps,
+each with its input, output, time, tokens and cost:
+
+```
+AGENT review                       (review.py: PR in, summary + comments out)
+  GENERATION reviewer-agent        (claude.py: one LLM call; tokens incl. cache, cost)
+  TOOL read_file                   (@traced("tool") on each RepoTools method)
+  TOOL find_usages
+  GENERATION reviewer-agent
+  ...
+```
+
+- **On/off:** on only when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are in `.env` (Langfuse
+  Cloud; `LANGFUSE_BASE_URL` picks the region). Off = every helper does nothing, so the app runs
+  the same without it. Tests always force it off (`tests/conftest.py`).
+- **Nesting** comes from OpenTelemetry's "current step" (Langfuse is built on it): a step opened
+  inside another is its child, across LangGraph nodes too, with no ids passed around.
+- **Flush:** traces are sent in the background; the CLI and the eval call `tracing.flush()` before
+  exiting. In the eval, each PR is its own trace (`eval pr_NN`) with the run label as metadata.
+- The call log (`logs/llm_calls.jsonl`) stays: it is the source for cost totals in reports.
+
+| Module | Job (input -> output) |
+|---|---|
+| `app/llm/tracing.py` | `enabled()`, `observation(name, kind, ...)` (a step; does nothing when off), `traced(kind)` (decorator: a step per function call, args in, result out), `generation(log, input)` (an LLM-call step filled from our `CallLog`), `flush()` |
 
 ### M4 first eval: agent on 8 PRs (step 5, 2026-12-16)
 
@@ -633,6 +662,13 @@ run mounts a throwaway copy at /work. Option B, building an image with the code 
 fully sealed from the host disk but adds ~5-10 s per run and leftover images. The copy is
 deleted after each run anyway, so A gives nearly the same safety for much less cost.
 
+**29. Tracing with Langfuse Cloud, optional and our own steps (option A).** (M4) A hosted
+Langfuse needs only two keys; option B, self-hosting it in Docker Compose, keeps data on the
+machine but adds several services to run (it needs its own Postgres, ClickHouse and Redis).
+Self-hosting can come with the EC2 deploy (M10) if needed. Tracing is optional, so no keys = no
+change. LLM steps are written by our `app/llm/` wrapper, not by the Anthropic SDK's built-in
+spans (turned off): ours carry the agent name and effort and stay the same if the provider changes.
+
 ## Failure modes and how they are handled
 
 | Failure | Handling |
@@ -658,6 +694,8 @@ deleted after each run anyway, so A gives nearly the same safety for much less c
 | Agent step cut off or refused | `call_with_tools` raises `LLMError`, still logged with its cost; the graph decides what to do (M4) |
 | Planted bug is already caught by the repo's own tests | Every bug PR must pass the upstream suite in the sandbox; 5 candidates were dropped for this (real review only sees code that passed CI) |
 | Agent changes the tool list mid-run, API rejects old thinking blocks (400) | Same tool list on every step, wrap-up included; history and tools treated as append-only (decision #25) |
+| Each LLM call traced twice, cost counted twice (the SDK's own spans) | Found by reading the first real trace; SDK tracing off with `Anthropic(open_telemetry=False)` (decision #29) |
+| Tracing service down or keys missing | Tracing is optional: no keys = off; sending happens in the background, so a review never waits on or fails because of Langfuse |
 
 ## Likely interview questions
 
@@ -738,3 +776,11 @@ Claude models bind their thinking blocks to the conversation, tool list included
 rejected that call. One PR in the eval failed with that error; the fix was to keep the tool list
 identical on every step and steer with an instruction instead. Rule: treat an agent's history and
 tools as append-only.
+
+**Q: How do you observe what your agent did?**
+A: Two layers. Every LLM call is logged to a file (agent, model, tokens, cost, latency), which is
+what cost reports add up. On top, Langfuse tracing shows each review as a tree: the review, each
+LLM call with its prompt, reply, tokens and cost, and each tool call with its arguments and result.
+Tool calls are traced with a small decorator, and nesting comes from OpenTelemetry context, so no
+ids are passed around. The first real trace showed every call twice: the Anthropic SDK emits its
+own spans, so cost was double counted. I turned those off and kept ours.

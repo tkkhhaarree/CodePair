@@ -922,6 +922,56 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - General rule for agent loops: treat the history and the tool list as append-only. Don't edit
   or swap them mid-conversation; add a new message instead.
 
+### What Langfuse (tracing) is for, vs our call log
+
+- Our call log: one flat line per LLM call (agent, model, tokens, cost, latency). Good for adding
+  up cost; it can't show how calls relate.
+- A **trace** = one whole run (one review), as a tree of steps: LLM calls ("generations"), tool
+  calls and other work ("spans"), each with its input, output, time and cost, nested in order.
+- So tracing answers "what happened in this review, step by step, and why did it end that way?",
+  not just "what did the calls cost". Langfuse also compares runs and filters slow or costly ones.
+
+- Visual agent builders (n8n, Langflow, Flowise, Dify; LangGraph Studio for LangGraph) show each
+  run's data flowing node to node in their own built-in run view. Langfuse is not a builder: it
+  only records and displays runs, and several of those builders can also send their traces to it.
+  Our LangGraph nodes (agent, tools, wrap_up) would appear the same way, as steps in one trace.
+
+- Why a tool and not our own logging? Recording is the easy part (a table of steps with a run id,
+  parent id, input, output, time, cost). What a tool adds is everything around it: a UI to browse
+  trees, LLM-aware views (prompt and reply side by side, token and cost per model), search and
+  filters across runs, comparing runs, attaching eval scores to a trace, prompt versions. Building
+  that is days of UI work that isn't this project's point; using the standard tool is also what
+  teams do (and what interviewers ask about). Trade-off: a dependency and, for the cloud version,
+  data leaving the machine.
+
+### Decorators (`@traced("tool")` in `app/llm/tracing.py`)
+
+- Black box: a decorator takes a function in and gives back a new function that does the same job
+  plus something extra (here: open a trace step, record input and output, close it).
+- `@traced("tool")` above `def read_file` means `read_file = traced("tool")(read_file)`.
+- Three layers, because it takes an argument: `traced(kind)` (the factory, remembers `kind`) ->
+  `decorator(func)` (remembers `func`) -> `wrapper(*args, **kwargs)` (runs on every call).
+- `*args, **kwargs` = "whatever arguments the caller passed", forwarded unchanged to `func`.
+- `@wraps(func)` copies the name and docstring onto the wrapper, so the step is named
+  `read_file`, not `wrapper`.
+- The `with observation(...)` block closes the step even if `func` raises, so a failed tool call
+  still shows up, and the error still reaches the caller.
+
+### How tracing is wired, and the double-counted cost (M4 step 6)
+
+- One switch: tracing is on only if both Langfuse keys are in `.env`; otherwise every helper does
+  nothing, and tests force it off (`tests/conftest.py`), so no test sends data.
+- Nesting is automatic: Langfuse is built on OpenTelemetry, which keeps "the current step" per
+  thread. A step opened inside another becomes its child, even across LangGraph nodes, so no
+  parent id is passed around.
+- The bug the first real trace showed: every LLM call appeared twice. The Anthropic SDK (2.9) has
+  its own OpenTelemetry spans, and Langfuse collects any span in the process. Both copies carried a
+  cost, so the dashboard would have counted every call twice. Fix: `Anthropic(open_telemetry=False)`.
+  We keep our own step because it carries the agent name and effort and doesn't depend on the
+  provider.
+- Lesson: check the first real trace by hand. Auto-instrumentation from libraries can add steps you
+  didn't write.
+
 ### LangChain vs LangGraph
 
 - **LangChain** = a big toolkit of building blocks for LLM apps: one wrapper class per provider

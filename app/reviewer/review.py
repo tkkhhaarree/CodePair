@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from app.db import connect
 from app.diff import FileDiff, commentable_lines, format_for_llm, parse_diff
 from app.lint import BASE_REF, LintFinding, build_pr_tree, lint_diff
-from app.llm import CallLog, call_structured
+from app.llm import CallLog, call_structured, tracing
 from app.retrieve.context import Context, build_context
 from app.reviewer.agent import AgentResult, run_agent
 from app.reviewer.filter import DroppedComment, filter_comments
@@ -103,7 +103,28 @@ def review_diff(
 
     repo: name of an indexed repo (python -m app.index.build) to take related code from.
     agent: let the reviewer agent look things up with tools (needs repo).
+
+    With Langfuse keys set, the whole review is one trace: LLM calls and tool calls nest under it.
     """
+    with tracing.observation(
+        "review",
+        "agent" if agent else "chain",
+        input={"title": title, "description": description, "diff": diff},
+        metadata={"repo": repo, "agent": agent},
+    ) as trace:
+        out = _review_diff(diff, title, description, repo, agent)
+        if trace is not None:
+            trace.update(
+                output={"summary": out.summary, "comments": [c.model_dump() for c in out.comments]},
+                metadata={"repo": repo, "agent": agent, "cost_usd": out.log.cost_usd},
+            )
+        return out
+
+
+def _review_diff(
+    diff: str, title: str, description: str, repo: str | None, agent: bool
+) -> ReviewOutput:
+    """review_diff without the trace around it."""
     load_dotenv()
     model = os.environ.get("REVIEWER_MODEL", "claude-sonnet-5-5")
     effort = os.environ.get("REVIEWER_EFFORT", "medium")

@@ -31,7 +31,7 @@ from pathlib import Path
 from app.db import connect
 from app.diff import format_for_llm, parse_diff
 from app.lint import PatchError
-from app.llm import LLMError
+from app.llm import LLMError, tracing
 from app.reviewer.agent import AgentResult
 from app.reviewer.load import load_pr
 from app.reviewer.review import review_diff
@@ -325,7 +325,9 @@ def main() -> None:
     results = []
     for path in meta_paths:
         print(f"{path.stem} ...", end=" ", flush=True)
-        r = evaluate_pr(path, args.repo, args.agent)
+        # With Langfuse keys set: one trace per PR, the review and the judge calls nested in it.
+        with tracing.observation(f"eval {path.stem}", "chain", metadata={"label": args.label}):
+            r = evaluate_pr(path, args.repo, args.agent)
         status = r.error or f"bugs {r.bugs_caught}/{r.bugs_total}, comments {len(r.comments)}"
         print(status)
         results.append(r)
@@ -347,6 +349,7 @@ def main() -> None:
     }
     base.with_suffix(".json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
     print(f"saved {base}.md and .json")
+    tracing.flush()
 
 
 if __name__ == "__main__":

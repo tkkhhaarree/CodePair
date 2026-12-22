@@ -11,7 +11,7 @@ import textwrap
 import time
 
 from app.lint import PatchError
-from app.llm import LLMError
+from app.llm import LLMError, tracing
 from app.reviewer.agent import AgentResult
 from app.reviewer.load import load_pr
 from app.reviewer.review import review_diff
@@ -106,4 +106,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    tracing.flush()  # send the trace (if Langfuse keys are set) before exiting
+    sys.exit(code)

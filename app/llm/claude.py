@@ -16,7 +16,7 @@ import anthropic
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
-from app.llm import usage_log
+from app.llm import tracing, usage_log
 from app.llm.pricing import cost_usd
 from app.schemas import (
     AssistantTurn,
@@ -65,7 +65,10 @@ def _get_client() -> anthropic.Anthropic:
     global _client
     if _client is None:
         load_dotenv()
-        _client = anthropic.Anthropic()  # the SDK retries 429/5xx errors twice by itself
+        # The SDK retries 429/5xx errors twice by itself.
+        # open_telemetry=False: the SDK's own spans would show every call twice in Langfuse
+        # (next to our tracing.generation) and count its cost twice.
+        _client = anthropic.Anthropic(open_telemetry=False)
     return _client
 
 
@@ -114,46 +117,48 @@ def call_structured[T: BaseModel](
     # JSON Schema dialect the API accepts. The API then constrains decoding to it.
     schema = anthropic.transform_schema(output_type.model_json_schema())
 
-    start = time.perf_counter()
-    try:
-        response = _get_client().messages.create(
-            model=model,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-            output_config={
-                "effort": effort,
-                "format": {"type": "json_schema", "schema": schema},
-            },
-        )
-    except anthropic.APIError as e:  # network, auth, rate limit, bad request...
-        log.latency_s = round(time.perf_counter() - start, 2)
-        log.ok, log.error = False, f"{type(e).__name__}: {e}"
-        usage_log.write(asdict(log))
-        raise LLMError(f"API call failed: {log.error}", log) from e
-
-    # 1. Record usage and cost first, so even failed calls are logged.
-    _record_usage(log, response, start)
-
-    # 2. Then check why it stopped, then validate.
-    parsed: T | None = None
-    if response.stop_reason == "max_tokens":
-        log.error = f"output cut off at max_tokens={max_tokens}"
-    elif response.stop_reason == "refusal":
-        log.error = "model refused"
-    else:
-        # content holds thinking blocks and the text block; the JSON is in the text.
-        text = "".join(block.text for block in response.content if block.type == "text")
+    with tracing.generation(log, input={"system": system, "user": user}) as out:
+        start = time.perf_counter()
         try:
-            parsed = output_type.model_validate_json(text)
-        except ValidationError as e:
-            log.error = f"output failed validation ({e.error_count()} errors)"
+            response = _get_client().messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={
+                    "effort": effort,
+                    "format": {"type": "json_schema", "schema": schema},
+                },
+            )
+        except anthropic.APIError as e:  # network, auth, rate limit, bad request...
+            log.latency_s = round(time.perf_counter() - start, 2)
+            log.ok, log.error = False, f"{type(e).__name__}: {e}"
+            usage_log.write(asdict(log))
+            raise LLMError(f"API call failed: {log.error}", log) from e
 
-    log.ok = parsed is not None
-    usage_log.write(asdict(log))
-    if parsed is None:
-        raise LLMError(log.error or "no output", log)
-    return parsed, log
+        # 1. Record usage and cost first, so even failed calls are logged.
+        _record_usage(log, response, start)
+
+        # 2. Then check why it stopped, then validate.
+        parsed: T | None = None
+        if response.stop_reason == "max_tokens":
+            log.error = f"output cut off at max_tokens={max_tokens}"
+        elif response.stop_reason == "refusal":
+            log.error = "model refused"
+        else:
+            # content holds thinking blocks and the text block; the JSON is in the text.
+            text = "".join(block.text for block in response.content if block.type == "text")
+            try:
+                parsed = output_type.model_validate_json(text)
+            except ValidationError as e:
+                log.error = f"output failed validation ({e.error_count()} errors)"
+
+        log.ok = parsed is not None
+        out.value = parsed.model_dump() if parsed is not None else None
+        usage_log.write(asdict(log))
+        if parsed is None:
+            raise LLMError(log.error or "no output", log)
+        return parsed, log
 
 
 # --- Tool use (M4): one call of an agent loop. The loop itself lives in the agent's graph. ---
@@ -232,34 +237,44 @@ def call_with_tools(
         model=model,
         effort=effort,
     )
-    start = time.perf_counter()
-    try:
-        response = _get_client().messages.create(
-            model=model,
-            max_tokens=max_tokens,
-            tools=to_api_tools(tools),
-            # Prompt caching. The prompt is read in the order tools -> system -> messages, and a
-            # cache hit needs the same bytes from the start. The marker on the system prompt caches
-            # tools + system (identical on every step); the top-level one caches the growing
-            # conversation, so each step pays full price only for what is new.
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            cache_control={"type": "ephemeral"},
-            messages=to_api_messages(messages),
-            output_config={"effort": effort},
-        )
-    except anthropic.APIError as e:
-        log.latency_s = round(time.perf_counter() - start, 2)
-        log.ok, log.error = False, f"{type(e).__name__}: {e}"
-        usage_log.write(asdict(log))
-        raise LLMError(f"API call failed: {log.error}", log) from e
+    api_messages = to_api_messages(messages)
+    # Tool names only: the full specs are the same on every step.
+    trace_input = {
+        "system": system,
+        "messages": api_messages,
+        "tools": [t.name for t in tools],
+    }
+    with tracing.generation(log, input=trace_input) as out:
+        start = time.perf_counter()
+        try:
+            response = _get_client().messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                tools=to_api_tools(tools),
+                # Prompt caching. The prompt is read in the order tools -> system -> messages, and a
+                # cache hit needs the same bytes from the start. The marker on the system prompt caches
+                # tools + system (identical on every step); the top-level one caches the growing
+                # conversation, so each step pays full price only for what is new.
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                cache_control={"type": "ephemeral"},
+                messages=api_messages,
+                output_config={"effort": effort},
+            )
+        except anthropic.APIError as e:
+            log.latency_s = round(time.perf_counter() - start, 2)
+            log.ok, log.error = False, f"{type(e).__name__}: {e}"
+            usage_log.write(asdict(log))
+            raise LLMError(f"API call failed: {log.error}", log) from e
 
-    _record_usage(log, response, start)
-    if response.stop_reason == "max_tokens":
-        log.error = f"output cut off at max_tokens={max_tokens}"
-    elif response.stop_reason == "refusal":
-        log.error = "model refused"
-    log.ok = log.error is None
-    usage_log.write(asdict(log))
-    if not log.ok:
-        raise LLMError(log.error or "no output", log)
-    return turn_from_content(response.content), log
+        _record_usage(log, response, start)
+        if response.stop_reason == "max_tokens":
+            log.error = f"output cut off at max_tokens={max_tokens}"
+        elif response.stop_reason == "refusal":
+            log.error = "model refused"
+        log.ok = log.error is None
+        usage_log.write(asdict(log))
+        if not log.ok:
+            raise LLMError(log.error or "no output", log)
+        turn = turn_from_content(response.content)
+        out.value = {"text": turn.text, "tool_calls": [c.model_dump() for c in turn.tool_calls]}
+        return turn, log

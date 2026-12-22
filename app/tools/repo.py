@@ -15,6 +15,7 @@ from pathlib import Path
 
 import psycopg
 
+from app.llm.tracing import traced
 from app.retrieve.context import CODE_KINDS, _word, definitions, is_test_path, usages
 from app.retrieve.keyword import CHUNK_COLUMNS
 from app.retrieve.search import search
@@ -80,6 +81,7 @@ class RepoTools:
         self.repo = repo
         self.tree = tree.resolve()
 
+    @traced("tool")
     def read_file(self, path: str, start: int = 1, end: int | None = None) -> str:
         """The PR's version of a file (or some of its lines), numbered."""
         target = (self.tree / path).resolve()
@@ -91,6 +93,7 @@ class RepoTools:
         text = target.read_text(encoding="utf-8", errors="replace")
         return f"--- {path} (PR version) ---\n{slice_lines(text, start, end)}"
 
+    @traced("tool")
     def find_definition(self, name: str) -> str:
         """Where a function, method or class is defined (code before the PR)."""
         if not IDENTIFIER.fullmatch(name):
@@ -98,6 +101,7 @@ class RepoTools:
         hits = definitions(self.conn, self.repo, name)
         return format_chunks([h.chunk for h in hits], f"definition of {name!r}")
 
+    @traced("tool")
     def find_usages(self, name: str) -> str:
         """Functions/methods whose code mentions the name: callers, then tests."""
         if not IDENTIFIER.fullmatch(name):
@@ -105,6 +109,7 @@ class RepoTools:
         hits = usages(self.conn, self.repo, name)
         return format_chunks([h.chunk for h in hits], f"usages of {name!r}")
 
+    @traced("tool")
     def get_tests_for(self, name: str) -> str:
         """Test functions that mention the name (code before the PR)."""
         if not IDENTIFIER.fullmatch(name):
@@ -118,6 +123,7 @@ class RepoTools:
         tests = [CodeChunk(**row) for row in rows if is_test_path(row["path"])]
         return format_chunks(tests, f"tests mentioning {name!r}")
 
+    @traced("tool")
     def search_code(self, query: str) -> str:
         """Code similar in meaning to a description or snippet (hybrid search + reranker)."""
         if not query.strip():

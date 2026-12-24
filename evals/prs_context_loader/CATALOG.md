@@ -53,3 +53,16 @@ proof test.
 | pr_c2 | Directory tree also skips `.gradle`, `.svelte-kit` and `.turbo` |
 | pr_c3 | Declared commands also read Poetry's `[tool.poetry.scripts]` (string values only, like `[project.scripts]`) |
 | pr_c4 | A long audit heading is cut between characters, never inside an escape such as `\x1b` |
+
+## Suspicious-but-correct clean PRs (batch 2 of clean PRs)
+
+Clean PRs whose code *looks* wrong. They measure whether the reviewer raises false alarms on code
+that a quick read gets wrong. Same rules as the other clean PRs. The `suspicious` field in each
+JSON (never shown to the reviewer) says what looks wrong and why it isn't.
+
+| PR | Change | Looks wrong because... | ...but it's correct because |
+|---|---|---|---|
+| pr_c5 | npm `preX`/`postX` hooks are hidden when `X` exists | `name[3:]` seems to hide `prettier`, `preview`, `postcss` | the rest of the name must itself be a script |
+| pr_c6 | Makefile lines ending in `\` are joined before matching | `split("\n")` + `endswith("\\")` seems to break on CRLF files | `filesystem.read_validated_text` already normalises every line ending (outside the diff) |
+| pr_c7 | Simplify the `\r`-at-a-read-boundary branch | looks like it changes how newlines are counted | exact refactor: both old arms did the same thing |
+| pr_c8 | poethepoet `[tool.poe.tasks]` as `poe <name>` | `except (TypeError, StopIteration)` seems to swallow errors | skipping bad values locally is the repo's contract; `next()` is called directly, not in a generator |

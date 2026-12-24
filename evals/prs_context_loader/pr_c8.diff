@@ -1,0 +1,93 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..3fe93ae 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -155,7 +155,7 @@ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+         return (DeclaredCommand(source.name, parse_error=True),)
+     project = document.get("project")
+     if not isinstance(project, dict):
+-        return ()
++        return _poe_commands(source.name, document)
+     declarations: list[tuple[str, int, str]] = []
+     for table_order, table_name in enumerate(("scripts", "gui-scripts")):
+         table = project.get(table_name)
+@@ -166,12 +166,45 @@ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+             for name, value in table.items()
+             if isinstance(name, str) and isinstance(value, str)
+         )
+-    return tuple(
+-        DeclaredCommand(source.name, name, target)
+-        for name, _table_order, target in sorted(declarations, key=lambda item: (item[0], item[1]))
++    return (
++        *(
++            DeclaredCommand(source.name, name, target)
++            for name, _table_order, target in sorted(
++                declarations, key=lambda item: (item[0], item[1])
++            )
++        ),
++        *_poe_commands(source.name, document),
+     )
+ 
+ 
++def _poe_task_target(task: object) -> str | None:
++    """A poethepoet task's command line: a string, or a table with `cmd`, `shell` or `script`."""
++    if isinstance(task, str):
++        return task
++    try:
++        target = next(task[key] for key in ("cmd", "shell", "script") if key in task)
++    except (TypeError, StopIteration):
++        # Sequences, references and other task kinds have no single command line to show.
++        return None
++    return target if isinstance(target, str) else None
++
++
++def _poe_commands(source_name: str, document: dict[str, object]) -> tuple[DeclaredCommand, ...]:
++    tool = document.get("tool")
++    poe = tool.get("poe") if isinstance(tool, dict) else None
++    tasks = poe.get("tasks") if isinstance(poe, dict) else None
++    if not isinstance(tasks, dict):
++        return ()
++    commands: list[DeclaredCommand] = []
++    for name in sorted(tasks):
++        if name.startswith("_"):
++            continue  # poe hides tasks whose name starts with "_"
++        target = _poe_task_target(tasks[name])
++        if target is not None:
++            commands.append(DeclaredCommand(source_name, f"poe {name}", target))
++    return tuple(commands)
++
++
+ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+     try:
+         document = json.loads(_strip_bom(source.content))
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..f1432c2 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -845,6 +845,26 @@ $(GENERATED):
+     assert "{broken json" in entries
+ 
+ 
++def test_poe_tasks_are_declared_commands(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    (repo / "pyproject.toml").write_text(
++        "[tool.poe.tasks]\n"
++        'test = "pytest -q"\n'
++        'lint = { shell = "ruff check . && ruff format --check ." }\n'
++        'check = ["lint", "test"]\n'
++        '_clean = "rm -rf dist"\n',
++        encoding="utf-8",
++    )
++
++    result = _run(repo)
++
++    assert result.returncode == 0
++    commands = _section(result.stdout.decode("utf-8"), "Declared Commands", "Project Entry Files")
++    assert commands == (
++        "- `poe lint` → `ruff check . && ruff format --check .`\n- `poe test` → `pytest -q`"
++    )
++
++
+ @pytest.mark.parametrize("attributes", ["[private]\n[group('internal')]", "[no-cd]\n[private]"])
+ def test_stacked_just_attributes_preserve_private_recipes(tmp_path: Path, attributes: str) -> None:
+     repo = _repository(tmp_path)

@@ -1,0 +1,10 @@
+{
+  "id": "pr_c6",
+  "branch": "pr-c6-make-continuation",
+  "title": "Makefile: join backslash-continued lines before matching rules",
+  "description": "A rule or variable split with a trailing backslash was read line by line: `build test \\` + `lint: deps` listed only `lint`, and the second line of a continued variable could be listed as a target. Join continued lines first, as make does.",
+  "clean": true,
+  "suspicious": "`content.split(\"\\n\")` plus `endswith(\"\\\\\")` looks broken for CRLF Makefiles; it isn't, because `filesystem.read_validated_text` already turns every \\r\\n and \\r into \\n (code outside the diff).",
+  "bugs": [],
+  "related_files": []
+}

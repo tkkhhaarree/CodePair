@@ -1,0 +1,10 @@
+{
+  "id": "pr_c7",
+  "branch": "pr-c7-cr-boundary",
+  "title": "Simplify carriage-return handling at a read boundary",
+  "description": "The branch for a `\\r` that ends one 64 KiB read set the same value in both arms of an if/else. Collapse it to one `removeprefix` and add a test for the boundary.",
+  "clean": true,
+  "suspicious": "Looks like a behaviour change (dropping a newline, or merging a blank line); it is an exact refactor: both old arms emitted one \\n and dropped at most one leading \\n.",
+  "bugs": [],
+  "related_files": []
+}

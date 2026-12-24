@@ -1,0 +1,10 @@
+{
+  "id": "pr_c5",
+  "branch": "pr-c5-npm-hooks",
+  "title": "Declared commands: don't list npm pre/post lifecycle hooks",
+  "description": "npm runs `preX` and `postX` by itself around `npm run X`, so listing them as commands of their own is noise. Hide a pre/post script when the script it wraps exists.",
+  "clean": true,
+  "suspicious": "Slicing `name[3:]` / `name[4:]` looks like it would hide `prettier`, `preview` or `postcss`; it doesn't, because the rest of the name must itself be a script.",
+  "bugs": [],
+  "related_files": []
+}

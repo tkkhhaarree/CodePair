@@ -1,0 +1,57 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..f176e94 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -179,11 +179,22 @@ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+         return (DeclaredCommand(source.name, parse_error=True),)
+     if not isinstance(document, dict) or not isinstance(document.get("scripts"), dict):
+         return ()
+-    scripts = document["scripts"]
++    scripts = {
++        name: value
++        for name, value in document["scripts"].items()
++        if isinstance(name, str) and isinstance(value, str)
++    }
++    # npm runs "preX" and "postX" by itself around "npm run X": they aren't commands to call.
++    hooks = {
++        name
++        for name in scripts
++        if (name.startswith("pre") and name[3:] in scripts)
++        or (name.startswith("post") and name[4:] in scripts)
++    }
+     return tuple(
+         DeclaredCommand(source.name, f"npm run {name}", value)
+         for name, value in sorted(scripts.items())
+-        if isinstance(name, str) and isinstance(value, str)
++        if name not in hooks
+     )
+ 
+ 
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..3a889bb 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -845,6 +845,23 @@ $(GENERATED):
+     assert "{broken json" in entries
+ 
+ 
++def test_npm_lifecycle_hooks_are_not_declared_commands(tmp_path: Path) -> None:
++    repo = _repository(tmp_path)
++    scripts = {
++        "build": "tsc",
++        "prebuild": "rimraf dist",
++        "postbuild": "node scripts/copy.js",
++        "preview": "vite preview",
++    }
++    (repo / "package.json").write_text(json.dumps({"scripts": scripts}), encoding="utf-8")
++
++    result = _run(repo)
++
++    assert result.returncode == 0
++    commands = _section(result.stdout.decode("utf-8"), "Declared Commands", "Project Entry Files")
++    assert commands == "- `npm run build` → `tsc`\n- `npm run preview` → `vite preview`"
++
++
+ @pytest.mark.parametrize("attributes", ["[private]\n[group('internal')]", "[no-cd]\n[private]"])
+ def test_stacked_just_attributes_preserve_private_recipes(tmp_path: Path, attributes: str) -> None:
+     repo = _repository(tmp_path)

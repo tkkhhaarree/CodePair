@@ -1,0 +1,10 @@
+{
+  "id": "pr_c8",
+  "branch": "pr-c8-poe-tasks",
+  "title": "Declared commands: read poethepoet tasks from [tool.poe.tasks]",
+  "description": "Projects using poethepoet declare their commands as `[tool.poe.tasks]`. List string tasks and tables with `cmd`, `shell` or `script` as `poe <name>`; skip private (`_name`) tasks and kinds without one command line (sequences, refs).",
+  "clean": true,
+  "suspicious": "`except (TypeError, StopIteration)` looks like it swallows real errors (and StopIteration looks like a PEP 479 trap); it is the repo's contract that bad values are skipped locally, and next() is called directly, not inside a generator.",
+  "bugs": [],
+  "related_files": []
+}

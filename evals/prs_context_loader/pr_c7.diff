@@ -1,0 +1,53 @@
+diff --git a/context_loader/filesystem.py b/context_loader/filesystem.py
+index 22a6020..31e5bb7 100644
+--- a/context_loader/filesystem.py
++++ b/context_loader/filesystem.py
+@@ -230,14 +230,12 @@ def read_validated_text(file_descriptor: int, limit: int) -> tuple[str, bool, Av
+         if not decoded:
+             return
+         if pending_carriage_return:
++            # A "\r" ended the previous read. It is one newline whether or not this read starts
++            # with the "\n" of a split "\r\n", so count it once and drop that "\n".
+             pending_carriage_return = False
+-            if decoded.startswith("\n"):
+-                decoded = decoded[1:]
+-                normalized_prefix = "\n"
+-            else:
+-                normalized_prefix = "\n"
++            decoded = decoded.removeprefix("\n")
+             source_characters += 1
+-            append_normalized(normalized_prefix)
++            append_normalized("\n")
+             if not decoded:
+                 return
+         if decoded.endswith("\r"):
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index b183cc2..48305e1 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -1212,6 +1212,25 @@ def test_oversized_repository_file_stream_fails_closed(
+     assert chars == 0
+ 
+ 
++@pytest.mark.parametrize(("tail", "expected"), [("\nb", "\nb"), ("b", "\nb"), ("\n\nb", "\n\nb")])
++def test_carriage_return_at_a_read_boundary_is_one_newline(
++    tmp_path: Path, tail: str, expected: str
++) -> None:
++    from context_loader.filesystem import read_validated_text
++    from context_loader.model import Availability
++
++    head = "a" * (64 * 1024 - 1)
++    test_file = tmp_path / "boundary.txt"
++    test_file.write_bytes(f"{head}\r{tail}".encode())
++    with test_file.open("rb") as stream:
++        content, truncated, reason, chars = read_validated_text(stream.fileno(), 256 * 1024)
++
++    assert reason is Availability.PRESENT
++    assert truncated is False
++    assert content == head + expected
++    assert chars == len(content)
++
++
+ def test_oversized_repository_file_in_json_is_omitted_from_sources(
+     tmp_path: Path,
+     monkeypatch: pytest.MonkeyPatch,

@@ -1,0 +1,13 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..2efa2de 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -79,7 +79,7 @@ _JUST_ALIAS_RE = re.compile(
+ _JUST_ATTRIBUTE_RE = re.compile(r"^\[([^\]]+)\][ \t]*$")
+ _MAKE_TARGET_RE = re.compile(
+     r"^([A-Za-z0-9][A-Za-z0-9_./-]*"
+-    r"(?:[ \t]+[A-Za-z0-9][A-Za-z0-9_./-]*)*)[ \t]*(?:::|:)(?![:=])"
++    r"(?:[ \t]+[A-Za-z0-9][A-Za-z0-9_./-]*)*)[ \t]*&?(?:::|:)(?![:=])"
+ )
+ 
+ 

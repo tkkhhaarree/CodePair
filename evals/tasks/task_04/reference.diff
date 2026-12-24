@@ -1,0 +1,55 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..a010192 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -155,7 +155,7 @@ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+         return (DeclaredCommand(source.name, parse_error=True),)
+     project = document.get("project")
+     if not isinstance(project, dict):
+-        return ()
++        project = {}
+     declarations: list[tuple[str, int, str]] = []
+     for table_order, table_name in enumerate(("scripts", "gui-scripts")):
+         table = project.get(table_name)
+@@ -166,10 +166,40 @@ def _pyproject_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+             for name, value in table.items()
+             if isinstance(name, str) and isinstance(value, str)
+         )
+-    return tuple(
++    project_commands = tuple(
+         DeclaredCommand(source.name, name, target)
+         for name, _table_order, target in sorted(declarations, key=lambda item: (item[0], item[1]))
+     )
++    return project_commands + _hatch_commands(source.name, document)
++
++
++def _hatch_script_target(value: object) -> str | None:
++    if isinstance(value, str):
++        return value
++    if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
++        return " && ".join(value)
++    return None
++
++
++def _hatch_commands(source_name: str, document: dict) -> tuple[DeclaredCommand, ...]:
++    """Scripts from `[tool.hatch.envs.<env>.scripts]`, run as `hatch run [<env>:]<name>`."""
++    tool = document.get("tool")
++    hatch = tool.get("hatch") if isinstance(tool, dict) else None
++    envs = hatch.get("envs") if isinstance(hatch, dict) else None
++    if not isinstance(envs, dict):
++        return ()
++    commands: list[DeclaredCommand] = []
++    for env_name in sorted(envs, key=lambda name: (name != "default", name)):
++        env = envs[env_name]
++        scripts = env.get("scripts") if isinstance(env, dict) else None
++        if not isinstance(scripts, dict):
++            continue
++        prefix = "" if env_name == "default" else f"{env_name}:"
++        for name in sorted(scripts):
++            target = _hatch_script_target(scripts[name])
++            if target is not None:
++                commands.append(DeclaredCommand(source_name, f"hatch run {prefix}{name}", target))
++    return tuple(commands)
+ 
+ 
+ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:

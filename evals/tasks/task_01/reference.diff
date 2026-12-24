@@ -1,0 +1,32 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index f9642ac..84e22cc 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -77,6 +77,8 @@ _JUST_ALIAS_RE = re.compile(
+     r"^alias[ \t]+([A-Za-z][A-Za-z0-9_-]*)[ \t]*:=[ \t]*[A-Za-z_][A-Za-z0-9_-]*"
+ )
+ _JUST_ATTRIBUTE_RE = re.compile(r"^\[([^\]]+)\][ \t]*$")
++_MAKE_DEFINE_RE = re.compile(r"^(?:(?:export|override|private)[ \t]+)*define(?:[ \t]|$)")
++_MAKE_ENDEF_RE = re.compile(r"^[ \t]*endef(?:[ \t#]|$)")
+ _MAKE_TARGET_RE = re.compile(
+     r"^([A-Za-z0-9][A-Za-z0-9_./-]*"
+     r"(?:[ \t]+[A-Za-z0-9][A-Za-z0-9_./-]*)*)[ \t]*(?:::|:)(?![:=])"
+@@ -216,7 +218,18 @@ def _just_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+ 
+ def _make_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+     targets: set[str] = set()
++    define_depth = 0
+     for line in _strip_bom(source.content).splitlines():
++        # Lines inside `define NAME ... endef` are a variable's value, not rules.
++        if define_depth:
++            if _MAKE_ENDEF_RE.match(line):
++                define_depth -= 1
++            elif _MAKE_DEFINE_RE.match(line.lstrip(" \t")):
++                define_depth += 1
++            continue
++        if _MAKE_DEFINE_RE.match(line):
++            define_depth = 1
++            continue
+         if not line or line.startswith((" ", "\t", "#", ".")):
+             continue
+         if re.match(

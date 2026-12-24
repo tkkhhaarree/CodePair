@@ -1,0 +1,10 @@
+{
+  "id": "task_02",
+  "kind": "bug",
+  "base": "demo-main",
+  "title": "Makefile: grouped targets (`&:`) are missing from Declared Commands",
+  "description": "GNU make 4.3 added grouped targets, where one recipe builds several files at once:\n\n```make\nparser.c parser.h &: grammar.y\n\tbison -d grammar.y\n\nbuild: parser.c\n```\n\nDeclared Commands only shows `make build`. The grouped targets `make parser.c` and `make parser.h` are missing. Every target named before `&:` (and the double-colon form `&::`) should be listed, like targets of a normal `:` rule, with or without a space before the `&`. A grouped rule that only sets a target-specific variable (`a b &: VAR = 1`) should stay ignored, as it is for normal rules.",
+  "visible_tests": "visible/test_task_02.py",
+  "hidden_tests": "hidden/test_task_02_hidden.py",
+  "reference_patch": "reference.diff"
+}

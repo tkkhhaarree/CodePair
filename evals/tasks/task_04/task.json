@@ -1,0 +1,10 @@
+{
+  "id": "task_04",
+  "kind": "feature",
+  "base": "demo-main",
+  "title": "List Hatch environment scripts as declared commands",
+  "description": "Many Python projects declare their dev commands as Hatch scripts in pyproject.toml, and these don't show up in Declared Commands today:\n\n```toml\n[tool.hatch.envs.default.scripts]\ntest = \"pytest\"\ncov = [\"coverage run -m pytest\", \"coverage report\"]\n\n[tool.hatch.envs.docs.scripts]\nbuild = \"mkdocs build\"\n```\n\nPlease list them. Wanted behaviour:\n- Invocation: `hatch run <name>` for the `default` environment, `hatch run <env>:<name>` for any other environment.\n- Target: the script's command. A list of commands is shown joined with ` && `. Scripts whose value is neither a string nor a non-empty list of strings are skipped.\n- Order: after the existing `[project.scripts]` / `[project.gui-scripts]` commands from the same file. The `default` environment comes first, then the other environments alphabetically, and each environment's scripts are sorted by name.\n- This also works when pyproject.toml has no `[project]` table.\n- Everything else stays as it is, including the existing behaviour for invalid TOML.",
+  "visible_tests": "visible/test_task_04.py",
+  "hidden_tests": "hidden/test_task_04_hidden.py",
+  "reference_patch": "reference.diff"
+}

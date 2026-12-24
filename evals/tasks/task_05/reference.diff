@@ -1,0 +1,45 @@
+diff --git a/context_loader/agents.py b/context_loader/agents.py
+index d3081e8..fea2b3e 100644
+--- a/context_loader/agents.py
++++ b/context_loader/agents.py
+@@ -24,6 +24,7 @@ from .model import (
+ )
+ 
+ _ATX_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$")
++_SETEXT_UNDERLINE_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+ _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+ _SHORT_TECHNICAL_TOKENS = frozenset(
+     {"ai", "cd", "ci", "db", "io", "js", "ml", "os", "pr", "qa", "ts", "ui", "ux"}
+@@ -242,9 +243,12 @@ def _parse_markdown_sections(
+     headings: list[tuple[str, int, int]] = []
+     offset = 0
+     open_fence: tuple[str, int] | None = None
++    # The previous line, when it is plain text that a setext underline could turn into a heading.
++    text_line: tuple[str, int] | None = None
+     for line in content.splitlines(keepends=True):
+         visible = line.removesuffix("\n")
+         marker = _fence_marker(visible)
++        candidate, text_line = text_line, None
+         if open_fence is not None:
+             if marker is not None:
+                 character, length, remainder = marker
+@@ -259,11 +263,19 @@ def _parse_markdown_sections(
+                 open_fence = (character, length)
+                 offset += len(line)
+                 continue
++        underline = _SETEXT_UNDERLINE_RE.fullmatch(visible.rstrip("\r"))
++        if underline is not None and candidate is not None:
++            level = 1 if underline.group(1).startswith("=") else 2
++            headings.append((candidate[0], level, candidate[1]))
++            offset += len(line)
++            continue
+         match = _ATX_HEADING_RE.fullmatch(visible)
+         if match is not None:
+             heading = (match.group(2) or "").rstrip()
+             heading = re.sub(r"[ \t]+#+[ \t]*$", "", heading).strip()
+             headings.append((heading, len(match.group(1)), offset))
++        elif underline is None and visible.strip() and len(visible) - len(visible.lstrip(" ")) < 4:
++            text_line = (visible.strip(), offset)
+         offset += len(line)
+     if open_fence is not None and not allow_unclosed_eof_fence:
+         raise MarkdownSectionParseError("unclosed fenced code block")

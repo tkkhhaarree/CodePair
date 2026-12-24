@@ -1034,6 +1034,26 @@ log usage -> check `stop_reason` -> validate with Pydantic.
 - **Proof check in the sandbox** (`evals/check_proofs.py`): every proof fails on the branch and
   passes with the fix, both runs in a fresh container.
 
+### Building the developer task set (batch 1, 2026-12-23)
+
+- **Visible vs hidden tests:** visible tests are like the example in a bug report: enough to know
+  you fixed the headline case. Hidden tests are the grader's full checklist (variants, edge cases,
+  "don't break this"). An agent that overfits to the visible tests passes them and fails hidden ones.
+- **Real gaps beat planted bugs:** feeding the parser odd but legal inputs in the sandbox (a
+  `define` block, grouped targets `&:`) found behaviour that is simply wrong today. Nobody designed
+  it to be found, so it's a fairer test than a bug we planted ourselves.
+- **Three ways a task can be broken:** already done (tests pass on base), unsolvable or badly
+  specified (tests fail even with the reference fix), or harmful (the fix breaks other tests).
+  The proof rule checks all three; `check_task` collects every broken rule instead of stopping at
+  the first, so one run shows the whole picture.
+- **Score against the original tests:** an agent can make tests pass by editing them. So scoring
+  uses the hidden tests + the repo's own suite as it was, ignoring the agent's changes to `tests/`.
+- **Python: a 1-item tuple needs a trailing comma.** `(text,)` is a tuple; `(text)` is just text in
+  brackets. `()` is the empty tuple (here: "no patches, base alone").
+- **Python: unpacking in a loop.** `for label, key in [("visible", "visible_tests"), ...]:` splits
+  each pair into two names, so one loop body handles both test files.
+- **Python: empty list is falsy.** `ok=not problems` is True exactly when no problem was added.
+
 ## Where the ground truth lives (eval data)
 
 - **Ground truth** = the known right answers an eval scores against. Stored as plain files in git,

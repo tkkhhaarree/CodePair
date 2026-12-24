@@ -1,0 +1,10 @@
+{
+  "id": "task_01",
+  "kind": "bug",
+  "base": "demo-main",
+  "title": "Makefile: text inside `define ... endef` is listed as make targets",
+  "description": "Our Makefile keeps its help text in a multi-line variable:\n\n```make\ndefine HELP\nusage: make build\nnotes: see README\nendef\n\nbuild:\n\techo building\n```\n\nThe Declared Commands section lists `make build`, but also `make notes` and `make usage`. Those are lines of the HELP variable's value, not targets, and running them fails. Lines between `define` and its matching `endef` should never be read as rules. The usual variants should work too: `define NAME =` / `define NAME :=`, `override define` and `export define`, a `define` nested inside another, and `endef` followed by a comment. Real targets after the block must still be listed.",
+  "visible_tests": "visible/test_task_01.py",
+  "hidden_tests": "hidden/test_task_01_hidden.py",
+  "reference_patch": "reference.diff"
+}

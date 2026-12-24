@@ -1,0 +1,10 @@
+{
+  "id": "task_05",
+  "kind": "feature",
+  "base": "demo-main",
+  "title": "AGENTS.md: support underlined (setext) headings in section selection",
+  "description": "Section selection for a long AGENTS.md (`--focus` / `--path`) only splits the file at `#` headings. Many AGENTS.md files use underlined headings instead:\n\n```markdown\nVendor Cloud Notes\n------------------\nProbe the runtime before writing an adapter.\n```\n\nNone of those sections can be selected today. The whole file is treated as one block, so a focused request gets the head of the file, not the matching section. Please recognise setext headings:\n- A line made only of `=` characters (level 1) or only of `-` characters (level 2), indented at most 3 spaces and optionally followed by spaces, directly under a line of text, turns that text line into a heading.\n- The heading's text is that line with surrounding whitespace removed, and its section starts at the text line.\n- No heading is formed when the line above is blank, is itself a `#` heading, or is indented 4 or more spaces, or when either line is inside a fenced code block. A `---` line after a blank line stays a plain separator.\n- `#` headings keep working exactly as now, and the two styles can be mixed in one file.",
+  "visible_tests": "visible/test_task_05.py",
+  "hidden_tests": "hidden/test_task_05_hidden.py",
+  "reference_patch": "reference.diff"
+}

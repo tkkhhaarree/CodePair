@@ -1,0 +1,10 @@
+{
+  "id": "task_03",
+  "kind": "bug",
+  "base": "task-03-just-bom",
+  "title": "justfile saved with a BOM loses its first recipe",
+  "description": "Our justfile was saved by a Windows editor, so it starts with a UTF-8 byte order mark (BOM). Declared Commands now lists every recipe except the first one in the file:\n\n```just\nbuild:\n    cargo build\n\ntest:\n    cargo test\n```\n\nshows only `just test`. Without the BOM both recipes appear. A BOM at the start of the justfile should be ignored, the same way it already is for other entry files, so the first line is read like any other: a recipe, an alias, an attribute such as `[private]`, or a variable.",
+  "visible_tests": "visible/test_task_03.py",
+  "hidden_tests": "hidden/test_task_03_hidden.py",
+  "reference_patch": "reference.diff"
+}

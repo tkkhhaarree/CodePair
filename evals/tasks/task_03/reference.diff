@@ -1,0 +1,13 @@
+diff --git a/context_loader/collect.py b/context_loader/collect.py
+index 13698fd..f9642ac 100644
+--- a/context_loader/collect.py
++++ b/context_loader/collect.py
+@@ -190,7 +190,7 @@ def _package_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+ def _just_commands(source: CollectedFile) -> tuple[DeclaredCommand, ...]:
+     recipes: set[str] = set()
+     pending_private = False
+-    for line in source.content.splitlines():
++    for line in _strip_bom(source.content).splitlines():
+         if not line or line.startswith((" ", "\t", "#")):
+             continue
+         attribute = _JUST_ATTRIBUTE_RE.fullmatch(line)

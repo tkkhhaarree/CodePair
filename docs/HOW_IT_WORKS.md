@@ -4,7 +4,8 @@ Kept up to date after every milestone. Concept explanations for learning live in
 Setting up on a new machine: `SETUP.md`.
 
 **Status:** M0 done for the review set (22 PRs: 17 planted bugs, 12 of them cross-file, and 5
-clean; grown from 13 before M4); the developer task set (`evals/tasks/`) is still to build, before M5.
+clean; grown from 13 before M4). Developer task set (`evals/tasks/`, context-loader): batch 1 done,
+5 tasks that pass the proof rule (`python -m evals.check_tasks`); target 15-20 before M5 scoring.
 M1 done: `python -m app.reviewer evals/prs/pr_01.diff` prints filtered review comments with cost.
 M2 done: official baseline `docs/eval/review_2026-11-29_m1-baseline-v2.md` - recall 10/11,
 precision 15/16, 0 false alarms on clean PRs, ~$0.009 and ~5 s per PR.
@@ -16,7 +17,7 @@ M4 done (reviewer agent with tools): tools (`app/tools/repo.py`), one LLM step w
 (`call_with_tools`), the LangGraph loop (`app/reviewer/agent.py`), `--agent` CLI, evals, and
 Langfuse tracing (`app/llm/tracing.py`, on when the keys are in `.env`). Demo repo moved to
 `context-loader` (post-cutoff, see below); on its 14 PRs: diff only 3/10, RAG 7/10, agent 8/10
-with 91% precision and 0 false alarms. Next: the developer task set, then M5.
+with 91% precision and 0 false alarms. Next: more tasks, suspicious-but-correct clean PRs, then M5.
 
 ---
 
@@ -69,6 +70,11 @@ reviewer/agent.py (LangGraph) --> llm/ call_with_tools()  one step: conversation
         v
 tools/repo.py  read_file (PR version, on disk) | find_definition, find_usages, get_tests_for,
                search_code (index = code before the PR, reuses retrieve/)
+
+TASK SET (before M5)
+evals/tasks/task_NN/  task.json (title, description = what the developer sees; base branch;
+                      paths below) | visible/ (agent may run) | hidden/ + reference.diff (eval only)
+evals/check_tasks.py  proof rule per task, in the sandbox (_helpers.py copied next to the tests)
 
 TRACING (M4, optional)
 llm/tracing.py  review step (review.py) > LLM calls (claude.py) + tool calls (@traced) -> Langfuse
@@ -499,6 +505,40 @@ not wired up everywhere* (a new name, kind, reason or option that another functi
   to the test); recheck whether this repeats in M5/M6 agent runs.
 - One run, 14 PRs: 1-2 PR differences are noise; the diff-only vs context gap is the signal.
 
+### Developer task set, batch 1 (2026-12-23)
+
+**What a task is** (`evals/tasks/task_NN/`): `task.json` holds the title and description (a bug
+report or a small feature request, written like a real issue), the `base` branch to start from,
+and the paths to `visible/` tests (the agents may run them), `hidden/` tests and `reference.diff`
+(the eval only; no loader ever hands these to an agent).
+
+**Proof rule** (`python -m evals.check_tasks --repo-path D:\context-loader [--skip-suite]`), all
+in the sandbox:
+1. visible and hidden tests FAIL on the base (the task isn't already done);
+2. both PASS with the reference patch (it can be solved);
+3. the upstream suite (372 tests) PASSES with the reference patch (solving it breaks nothing).
+
+| Task | Kind | Where the gap came from | Hidden tests |
+|---|---|---|---|
+| task_01 | bug | real gap: text inside a Makefile `define ... endef` listed as targets | 12 |
+| task_02 | bug | real gap: grouped targets (`a b &: deps`) not listed | 6 |
+| task_03 | bug | planted on branch `task-03-just-bom`: a justfile with a BOM loses its first recipe | 6 |
+| task_04 | feature | Hatch scripts (`[tool.hatch.envs.*.scripts]`) as declared commands | 8 |
+| task_05 | feature | setext headings (`Title` + `====`) in AGENTS.md section selection | 9 |
+
+All 5 hold (base + each fix: 372 passed, 4 skipped). **Real gaps** were found by probing the
+repo's parser in the sandbox with odd inputs; they are more honest than planted bugs because
+nobody designed them to be found. The one **planted** bug also passes the upstream suite: BOM
+handling for justfiles was untested.
+
+- **Hidden tests check the spec, not the reference code:** they cover the variants named in the
+  description (prefixes, nesting, ordering, invalid values) plus guards that must keep working
+  (a `define-docs:` target, a file without a BOM). Visible tests cover only the headline case, so
+  passing them doesn't guarantee the hidden ones: that gap is what the M5/M6 eval measures.
+- **Features must not need upstream test changes.** M5 scoring = hidden tests + the original
+  suite, ignoring the agent's edits under `tests/`. So a feature that requires editing an upstream
+  test (e.g. a new CLI flag: a contract test hard-codes the flag set) is out.
+
 ## Key design decisions and trade-offs
 
 **1. Review test set = real branches with planted bugs.**
@@ -675,6 +715,12 @@ Self-hosting can come with the EC2 deploy (M10) if needed. Tracing is optional, 
 change. LLM steps are written by our `app/llm/` wrapper, not by the Anthropic SDK's built-in
 spans (turned off): ours carry the agent name and effort and stay the same if the provider changes.
 
+**30. Fresh tasks on context-loader, not marshmallow (option A).** (M5) Tasks are new bugs and
+features in the post-cutoff repo, checked by the same proof rule as the review set. Option B,
+reusing the planted-bug PRs as "fix this" tasks, was cheaper but the model would be fixing bugs
+it was told about by our own review set (and their fixes are in our repo). Fresh tasks cost a few
+hours each; they also let some be real gaps, not only planted ones.
+
 ## Failure modes and how they are handled
 
 | Failure | Handling |
@@ -702,6 +748,8 @@ spans (turned off): ours carry the agent name and effort and stay the same if th
 | Agent changes the tool list mid-run, API rejects old thinking blocks (400) | Same tool list on every step, wrap-up included; history and tools treated as append-only (decision #25) |
 | Agent skips lookups when the diff looks self-contained, misses a cross-file bug (pr_07) | Known, not fixed: seen once; recheck in M5/M6 runs before adding a prompt rule ("look up what the changed value is passed to") |
 | Each LLM call traced twice, cost counted twice (the SDK's own spans) | Found by reading the first real trace; SDK tracing off with `Anthropic(open_telemetry=False)` (decision #29) |
+| Task is impossible, already done, or its fix breaks the repo | Proof rule per task in the sandbox (`evals/check_tasks.py`): tests fail on base, pass with the reference patch, upstream suite still passes |
+| Agent passes visible tests by editing or deleting tests | Scoring runs the hidden tests and the original upstream suite, not the agent's version of `tests/` (M5) |
 | Tracing service down or keys missing | Tracing is optional: no keys = off; sending happens in the background, so a review never waits on or fails because of Langfuse |
 
 ## Likely interview questions
